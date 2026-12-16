@@ -1,0 +1,51 @@
+name: Freya CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_USER: freya
+          POSTGRES_DB: freya_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U freya -d freya_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://freya@127.0.0.1:5432/freya_test
+      TEST_DATABASE_URL: postgresql://freya@127.0.0.1:5432/freya_test
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run generate
+      - run: npm run migrate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: docker build -t freya:ci .
+      - name: Validar Compose e migrações da imagem
+        run: |
+          export VOTE_KEY=$(openssl rand -hex 32)
+          export POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          export DISCORD_TOKEN=$(openssl rand -hex 32)
+          export DISCORD_CLIENT_ID=111111111111111111
+          docker compose config --quiet
+          docker run --rm --network host -e DATABASE_URL freya:ci npm run migrate
