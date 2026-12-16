@@ -1,0 +1,179 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Mode {
+  texto
+  voz
+  flex
+}
+
+enum Phase {
+  PENDING
+  OPENING
+  LIVE
+  VOTING
+  CLOSED
+}
+
+model Settings {
+  guild      String   @id
+  panel      String
+  message    String?
+  category   String
+  moderation String
+  roles      String[]
+  duration   Int      @default(20)
+  capacity   Int      @default(10)
+  weights    Int[]    @default([40, 35, 15, 10])
+  enabled    Boolean  @default(true)
+  voice      Boolean  @default(true)
+  extend     Boolean  @default(true)
+  reviews    Boolean  @default(true)
+}
+
+model Profile {
+  guild       String
+  user        String
+  alias       String
+  bio         String
+  languages   String[]
+  interests   String[]
+  mode        Mode?
+  goal        String?
+  acceptedAt  DateTime
+  lastPartner String?
+
+  @@id([guild, user])
+}
+
+model Ticket {
+  guild   String
+  user    String
+  mode    Mode
+  joined  DateTime
+  expires DateTime
+
+  @@id([guild, user])
+  @@index([guild, joined])
+}
+
+model Session {
+  id       String    @id @default(uuid())
+  guild    String
+  a        String
+  b        String
+  mode     Mode
+  phase    Phase     @default(PENDING)
+  accepted String[]
+  readyAt  DateTime
+  waitA    DateTime?
+  waitB    DateTime?
+  phaseEnd DateTime
+  room     String?
+  call     String?
+  voiceBy  String?
+  extendBy String?
+  extended Boolean   @default(false)
+  warned   Boolean   @default(false)
+  opened   DateTime?
+  ended    DateTime?
+  voteA    String?
+  voteB    String?
+  created  DateTime  @default(now())
+
+  @@index([guild, phase, phaseEnd])
+}
+
+model Link {
+  guild     String
+  a         String
+  b         String
+  invitedBy String?
+  until     DateTime?
+  created   DateTime  @default(now())
+
+  @@id([guild, a, b])
+}
+
+model Block {
+  guild  String
+  user   String
+  target String
+
+  @@id([guild, user, target])
+}
+
+model Restriction {
+  guild String
+  user  String
+  until DateTime?
+
+  @@id([guild, user])
+}
+
+model Decision {
+  id      String   @id @default(uuid())
+  guild   String
+  staff   String
+  target  String
+  action  String
+  reason  String
+  created DateTime @default(now())
+
+  @@index([guild, created])
+}
+
+model Report {
+  id      String   @id @default(uuid())
+  guild   String
+  session String
+  user    String
+  target  String
+  reason  String
+  created DateTime @default(now())
+
+  @@unique([guild, session, user])
+  @@index([guild, created])
+}
+
+model Review {
+  guild      String
+  session    String
+  user       String
+  stars      Int
+  respectful Boolean
+  behavior   String?
+  created    DateTime @default(now())
+
+  @@id([guild, session, user])
+}
+
+model Notice {
+  id       String   @id @default(uuid())
+  guild    String
+  user     String
+  session  String
+  kind     String
+  expires  DateTime
+  next     DateTime
+  attempts Int      @default(0)
+
+  @@unique([guild, user, session, kind])
+  @@index([guild, next])
+}
+
+model Receipt {
+  id      String   @id
+  guild   String
+  user    String
+  created DateTime
+
+  @@index([guild, user, created])
+}
