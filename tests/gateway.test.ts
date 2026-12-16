@@ -6,7 +6,7 @@ import {
   PermissionFlagsBits as P,
   type Guild,
 } from "discord.js";
-import { Gateway, roomName } from "../src/discord/gateway.js";
+import { Gateway, handle, roomName } from "../src/discord/gateway.js";
 import type { Session, Settings, Profile } from "../src/generated/client.js";
 beforeEach(() => {
   process.env.VOTE_KEY = randomBytes(32).toString("hex");
@@ -36,6 +36,8 @@ function fixture() {
     ...visible,
     type: C.GuildText,
     id: "p",
+    name: "freya",
+    permissionOverwrites: { cache: new Collection() },
     send,
     messages: { edit },
   };
@@ -43,6 +45,7 @@ function fixture() {
     ...visible,
     type: C.GuildText,
     id: "m",
+    name: "freya-moderacao",
     guild: { id: "g" },
     permissionOverwrites: overwrites,
   };
@@ -57,7 +60,7 @@ function fixture() {
       name: string;
       type: C;
       nsfw: boolean;
-      permissionOverwrites: { id: string }[];
+      permissionOverwrites: { id: string; type: number }[];
     }) => {
       const c = {
         ...opts,
@@ -69,7 +72,13 @@ function fixture() {
             ...overwrites.cache,
             ...opts.permissionOverwrites
               .filter((o) => o.id !== "g" && o.id !== "bot")
-              .map((o) => [o.id, { id: o.id, allow: yes, deny: yes }] as const),
+              .map(
+                (o) =>
+                  [
+                    o.id,
+                    { id: o.id, type: o.type, allow: yes, deny: yes },
+                  ] as const,
+              ),
           ]),
         },
         send,
@@ -82,7 +91,14 @@ function fixture() {
   const del = vi.fn();
   const guild = {
     id: "g",
-    client: { user: { id: "bot" } },
+    client: {
+      user: { id: "bot", displayAvatarURL: () => "https://cdn.example/a.png" },
+      users: {
+        fetch: async (id: string) => ({
+          username: id.startsWith("1") ? "Ana.Silva" : "joão_2",
+        }),
+      },
+    },
     channels: { cache, create, delete: del },
     members: {
       me: { permissions: yes },
@@ -123,7 +139,7 @@ it.each(["texto", "voz"])(
     await api.open(cfg, s, people, false);
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]?.[0]).toMatchObject({
-      name: mode === "texto" ? a + "-♡-" + b : a + " ♡ " + b,
+      name: mode === "texto" ? "ana.silva-♡-joao_2" : "ana.silva ♡ joao_2",
       nsfw: false,
       type: mode === "texto" ? C.GuildText : C.GuildVoice,
       parent: "cat",
@@ -135,8 +151,9 @@ it.each(["texto", "voz"])(
       ]),
     });
     expect(api.orphans()).toEqual([{ id: "channel", a, b }]);
-    expect(roomName(a, b, false)).toBe(a + "-♡-" + b);
-    expect(roomName(a, b, true)).toBe(a + " ♡ " + b);
+    expect(roomName("ana", "bia", false)).toBe("ana-♡-bia");
+    expect(roomName("ana", "bia", true)).toBe("ana ♡ bia");
+    expect(handle("!!!", "123")).toBe("123");
   },
 );
 it("republica o painel removido mas não duplica após erro de acesso", async () => {

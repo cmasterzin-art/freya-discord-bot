@@ -91,17 +91,31 @@ export function validateChannels(
     "Confira as permissões do bot nos canais e na categoria.",
   );
 }
-// v0.4: as salas recebem o nome "<id do Discord 1> ♡ <id do Discord 2>".
-// O Discord troca espaços por hífens em canais de texto, então o nome
-// já é gerado no formato que a API devolve, para permitir a recuperação.
+// v0.4.2: as salas recebem o nome "<@ da pessoa 1> ♡ <@ da pessoa 2>".
+// Em canais de texto o Discord não aceita espaços nem maiúsculas, então o
+// nome já sai no formato que a API grava. A recuperação não depende do nome:
+// usa as permissões explícitas das duas pessoas no canal.
+export const handle = (username: string, fallback: string) =>
+  username
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9_.]/g, "")
+    .slice(0, 32) || fallback;
 export function roomName(a: string, b: string, voice: boolean) {
   return voice ? a + " ♡ " + b : a + "-♡-" + b;
 }
-const roomPattern = /^(\d{17,20})(?:-♡-| ♡ )(\d{17,20})$/;
+const people = (c: TextChannel | VoiceChannel, bot: string) =>
+  c.permissionOverwrites.cache
+    .filter((o) => o.type === O.Member && o.id !== bot)
+    .map((o) => o.id);
 export class Gateway implements Rooms {
   private signature = "";
   private updated = 0;
   constructor(private guild: Guild) {}
+  private avatar() {
+    return this.guild.client.user.displayAvatarURL({ size: 256 });
+  }
   present(id: string) {
     return this.guild.channels.cache.has(id);
   }
@@ -115,17 +129,16 @@ export class Gateway implements Rooms {
   }
   orphans() {
     const result: { id: string; a: string; b: string }[] = [];
+    const bot = this.guild.client.user.id;
     for (const c of this.guild.channels.cache.values()) {
-      const m = roomPattern.exec(c.name);
       if (
-        m?.[1] &&
-        m[2] &&
-        (c.type === C.GuildText || c.type === C.GuildVoice) &&
-        this.owned(c) &&
-        c.permissionOverwrites.cache.has(m[1]) &&
-        c.permissionOverwrites.cache.has(m[2])
+        !(c.type === C.GuildText || c.type === C.GuildVoice) ||
+        !c.name.includes("♡") ||
+        !this.owned(c)
       )
-        result.push({ id: c.id, a: m[1], b: m[2] });
+        continue;
+      const [x, y, ...rest] = people(c, bot).sort();
+      if (x && y && !rest.length) result.push({ id: c.id, a: x, b: y });
     }
     return result;
   }
@@ -155,14 +168,23 @@ export class Gateway implements Rooms {
     for (const user of [s.a, s.b]) {
       check(await this.authorized(cfg, user));
     }
-    const name = roomName(s.a, s.b, voice);
+    const [ua, ub] = await Promise.all(
+      [s.a, s.b].map((id) => g.client.users.fetch(id)),
+    );
+    const name = roomName(
+      handle(ua!.username, s.a),
+      handle(ub!.username, s.b),
+      voice,
+    );
     const type = voice ? C.GuildVoice : C.GuildText;
     // Reaproveita apenas uma sala desta mesma sessão (criada após o match),
     // nunca a de uma conversa anterior entre as mesmas pessoas.
     const existing = g.channels.cache.find(
       (c) =>
-        c.name === name &&
+        (c.type === C.GuildText || c.type === C.GuildVoice) &&
         c.type === type &&
+        c.permissionOverwrites.cache.has(s.a) &&
+        c.permissionOverwrites.cache.has(s.b) &&
         c.parentId === cfg.category &&
         c.createdTimestamp >= +s.readyAt &&
         c.id !== s.room,
@@ -191,7 +213,8 @@ export class Gateway implements Rooms {
       await this.remove(channel.id);
       throw new Error("unsafe_channel");
     }
-    if (!channel.lastMessageId) await channel.send(welcome(s, cfg, people));
+    if (!channel.lastMessageId)
+      await channel.send(welcome(s, cfg, people, this.avatar()));
     if (call && s.room) {
       const text = g.channels.cache.get(s.room);
       if (text?.type === C.GuildText)
@@ -276,7 +299,7 @@ export class Gateway implements Rooms {
       return cfg.message;
     const c = this.guild.channels.cache.get(cfg.panel);
     check(c?.type === C.GuildText);
-    const data = panel(cfg, counts);
+    const data = panel(cfg, counts, this.avatar());
     let message;
     if (cfg.message) {
       try {

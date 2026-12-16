@@ -1,4 +1,6 @@
-# Freya · v0.4.1
+<img src="assets/avatar.png" width="96" align="right" alt="Avatar da Freya">
+
+# Freya · v0.4.2
 
 **Primeiro a conversa. Depois o match.**
 

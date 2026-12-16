@@ -83,7 +83,7 @@ export const clean = (s: string) => escapeMarkdown(s);
 export const time = (d: Date) => "<t:" + Math.floor(+d / 1000) + ":R>";
 const bar = "─".repeat(22);
 
-export function panel(cfg: Settings, counts: number[]) {
+export function panel(cfg: Settings, counts: number[], avatar?: string) {
   const total = counts.reduce((a, b) => a + b, 0);
   const embed = card(
     icon.heart + "  Freya",
@@ -112,8 +112,7 @@ export function panel(cfg: Settings, counts: number[]) {
     )
     .setFooter({
       text: cfg.enabled
-        ? (team ? "Ambiente de testes" : "Somente 18+") +
-          "  •  " +
+        ? (team ? "" : "Somente 18+  •  ") +
           (total
             ? total + " buscando agora"
             : "Seja a primeira pessoa na fila") +
@@ -121,6 +120,7 @@ export function panel(cfg: Settings, counts: number[]) {
         : "Buscas pausadas pela administração",
     })
     .setTimestamp(new Date());
+  if (avatar) embed.setThumbnail(avatar);
   return {
     embeds: [embed],
     components: [
@@ -195,7 +195,7 @@ export function modal(
 export function profileModal(p: Profile | null) {
   return modal(
     "details",
-    team ? "Freya • Perfil de teste" : "Freya • Perfil de adulto",
+    team ? "Freya • Seu perfil" : "Freya • Perfil de adulto",
     [
       ["alias", "Apelido", 32, p?.alias],
       ["bio", "Bio curta, sem dados sensíveis", 160, p?.bio, true],
@@ -333,7 +333,12 @@ export function controls(s: Session, cfg: Settings) {
     ),
   ];
 }
-export function welcome(s: Session, cfg: Settings, people: Profile[]) {
+export function welcome(
+  s: Session,
+  cfg: Settings,
+  people: Profile[],
+  avatar?: string,
+) {
   const [a, b] = people;
   if (!a || !b) throw new Error("profiles_missing");
   const shared = common(a.interests, b.interests);
@@ -372,6 +377,7 @@ export function welcome(s: Session, cfg: Settings, people: Profile[]) {
     .setFooter({
       text: "Sala temporária  •  /conversa mostra o tempo restante  •  Respeite os limites da outra pessoa",
     });
+  if (avatar) embed.setThumbnail(avatar);
   return {
     content: "<@" + s.a + "> <@" + s.b + ">",
     allowedMentions: { users: [s.a, s.b] },

@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v0.4.2 · 15 de dezembro de 2026
+
+- **Salas com o @ das pessoas:** `<@ 1> ♡ <@ 2>`, usando o nome de usuário do Discord (texto: `ana-♡-bia`; voz: `ana ♡ bia`). A recuperação de salas passou a usar as permissões das duas pessoas, e não o nome.
+- **Sem avisos de "ambiente de testes":** painel, perfil e privacidade deixam de mencionar testes.
+- **Foto da Freya:** coração alado (o manto de penas de falcão da deusa) com a runa ᚠ, em `assets/avatar.png`. Ela aparece como miniatura no painel e nas boas-vindas da sala.
+
 ## v0.4.1 · 15 de dezembro de 2026
 
 - **Sem exigência de canal 18+:** painel, moderação, salas e comandos funcionam em canais comuns, em qualquer modo. No modo padrão, o cargo de adulto continua sendo exigido.

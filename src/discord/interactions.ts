@@ -8,7 +8,7 @@ import {
   type InteractionEditReplyOptions,
   type RepliableInteraction,
 } from "discord.js";
-import { allowed, team, teamInfo } from "../mode.js";
+import { allowed, team } from "../mode.js";
 import { z } from "zod";
 import {
   atomic,
@@ -62,7 +62,10 @@ async function route(
     return {
       embeds: [
         team
-          ? card("Teste da equipe", teamInfo)
+          ? card(
+              icon.profile + "  Privacidade",
+              copy.privacy.replace("Somente para maiores de 18 anos. ", ""),
+            )
           : card("Privacidade • 18+", copy.privacy),
       ],
     };
@@ -133,6 +136,7 @@ async function route(
     return panel(
       cfg,
       ["texto", "voz", "flex"].map((m) => q.filter((t) => t.mode === m).length),
+      i.client.user.displayAvatarURL({ size: 256 }),
     );
   }
   if (name === "perfil" || name === "profile" || name === "edit") {
