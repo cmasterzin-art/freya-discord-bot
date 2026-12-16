@@ -227,7 +227,7 @@ export async function handle(db: DB, i: Interaction) {
     if (name === "send") {
       const cfg = await db.settings.findUnique({ where: { guild: i.guildId } });
       const mod = cfg && i.guild.channels.cache.get(cfg.moderation);
-      if (mod?.type === C.GuildText && privateChannel(mod))
+      if (mod?.type === C.GuildText && mod.nsfw && privateChannel(mod))
         await mod
           .send("Nova denúncia privada. Use /admin denuncias para consultar.")
           .catch((e) => log("moderation_notice_failed", e));

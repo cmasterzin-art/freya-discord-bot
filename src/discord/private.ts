@@ -121,7 +121,7 @@ export async function status(
     },
     orderBy: [{ ended: "desc" }, { id: "desc" }],
     take: 2,
-    skip: page,
+    skip: reports && active?.phase === "LIVE" ? Math.max(0, page - 1) : page,
   });
   const s =
     reports && active?.phase === "LIVE" && page === 0 ? active : recent[0];

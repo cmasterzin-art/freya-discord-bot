@@ -138,8 +138,8 @@ export async function admin(
   }
   const query = {
     where,
-    take: 5,
-    skip: ((o.getInteger("pagina") ?? 1) - 1) * 5,
+    take: 3,
+    skip: ((o.getInteger("pagina") ?? 1) - 1) * 3,
     orderBy: { created: "desc" as const },
   };
   const items =

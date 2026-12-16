@@ -6,6 +6,8 @@ import {
   type TextChannel,
   type VoiceChannel,
 } from "discord.js";
+import { createHmac } from "node:crypto";
+import { voteKey } from "../matches.js";
 import type { Rooms } from "../worker.js";
 import type {
   Settings,
@@ -29,20 +31,13 @@ export function permissions(
     {
       id: bot,
       type: O.Member,
-      allow: [...access, P.ManageChannels, P.ManageRoles, P.EmbedLinks],
+      allow: [...access, P.ManageChannels, P.EmbedLinks],
     },
     ...[s.a, s.b].map((id) => ({
       id,
       type: O.Member,
       allow: access,
-      deny: [
-        P.CreateInstantInvite,
-        P.CreatePrivateThreads,
-        P.CreatePublicThreads,
-        P.ManageChannels,
-        P.ManageRoles,
-        P.MentionEveryone,
-      ],
+      deny: [P.ManageChannels],
     })),
   ];
 }
@@ -70,12 +65,22 @@ export function validateChannels(
     "Selecione uma categoria para as salas.",
   );
   check(
-    mod?.type === C.GuildText && privateChannel(mod) && mod.id !== panel.id,
-    "Negue Ver canal a @everyone no canal privado da equipe.",
+    mod?.type === C.GuildText &&
+      mod.nsfw &&
+      privateChannel(mod) &&
+      mod.id !== panel.id,
+    "Marque o canal da equipe como 18+ e negue Ver canal a @everyone.",
   );
   const me = g.members.me;
   check(
     me &&
+      me.permissions.has([
+        ...visible,
+        P.EmbedLinks,
+        P.Connect,
+        P.Speak,
+        P.ManageChannels,
+      ]) &&
       panel.permissionsFor(me).has([...visible, P.EmbedLinks]) &&
       category
         .permissionsFor(me)
@@ -85,11 +90,18 @@ export function validateChannels(
           P.Connect,
           P.Speak,
           P.ManageChannels,
-          P.ManageRoles,
         ]) &&
       mod.permissionsFor(me).has([P.ViewChannel, P.SendMessages]),
     "Confira as permissões do bot nos canais e na categoria.",
   );
+}
+export function roomName(guild: string, id: string, call: boolean) {
+  const kind = call ? "call" : "sala";
+  const signature = createHmac("sha256", voteKey())
+    .update("freya-room:" + guild + ":" + id + ":" + kind)
+    .digest("hex")
+    .slice(0, 16);
+  return "freya-" + id + "-" + kind + "-" + signature;
 }
 export class Gateway implements Rooms {
   private signature = "";
@@ -109,9 +121,10 @@ export class Gateway implements Rooms {
   orphans() {
     const result: { id: string; session: string }[] = [];
     for (const c of this.guild.channels.cache.values()) {
-      const m = /^freya-([0-9a-f-]{36})-(sala|call)$/.exec(c.name);
+      const m = /^freya-([0-9a-f-]{36})-(sala|call)-[0-9a-f]{16}$/.exec(c.name);
       if (
         m?.[1] &&
+        c.name === roomName(this.guild.id, m[1], m[2] === "call") &&
         (c.type === C.GuildText || c.type === C.GuildVoice) &&
         this.owned(c)
       )
@@ -119,24 +132,34 @@ export class Gateway implements Rooms {
     }
     return result;
   }
+  async authorized(cfg: Settings, user: string) {
+    const g = this.guild;
+    try {
+      const member = await g.members.fetch({ user, force: true });
+      const panel = g.channels.cache.get(cfg.panel);
+      return !!(
+        member.roles.cache.has(cfg.adultRole) &&
+        !member.user.bot &&
+        !member.pending &&
+        !member.isCommunicationDisabled() &&
+        panel?.type === C.GuildText &&
+        panel.nsfw &&
+        panel.permissionsFor(member).has(P.ViewChannel)
+      );
+    } catch (e) {
+      if (e && typeof e === "object" && "code" in e && e.code === 10007)
+        return false;
+      throw e;
+    }
+  }
   async open(cfg: Settings, s: Session, people: Profile[], call: boolean) {
     const g = this.guild,
       voice = call || s.mode === "voz";
     validateChannels(g, cfg);
     for (const user of [s.a, s.b]) {
-      const member = await g.members.fetch({ user, force: true });
-      check(
-        member.roles.cache.has(cfg.adultRole) &&
-          !member.user.bot &&
-          !member.pending &&
-          !member.isCommunicationDisabled() &&
-          g.channels.cache
-            .get(cfg.panel)
-            ?.permissionsFor(member)
-            ?.has(P.ViewChannel),
-      );
+      check(await this.authorized(cfg, user));
     }
-    const name = "freya-" + s.id + (call ? "-call" : "-sala");
+    const name = roomName(g.id, s.id, call);
     const existing = g.channels.cache.find((c) => c.name === name);
     const opts = {
       name,

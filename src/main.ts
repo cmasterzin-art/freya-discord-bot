@@ -9,6 +9,15 @@ import { voteKey } from "./matches.js";
 async function start() {
   const token = z.string().min(20).parse(process.env.DISCORD_TOKEN);
   voteKey();
+  if (process.env.PRIVACY_URL || process.env.NODE_ENV === "production") {
+    z.url({ protocol: /^https$/ })
+      .max(512)
+      .refine(
+        (v) =>
+          !/[()\s]/.test(v) && !new URL(v).username && !new URL(v).password,
+      )
+      .parse(process.env.PRIVACY_URL);
+  }
   const db = database();
   const client = new Client({
     intents: [GatewayIntentBits.Guilds],

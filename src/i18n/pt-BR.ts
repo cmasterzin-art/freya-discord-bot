@@ -49,5 +49,8 @@ export const copy = {
   invite:
     "Você recebeu um convite para conversar de novo. Abra Minhas conexões.",
   privacy:
-    "Somente para maiores de 18 anos. O Freya usa ID, perfil, fila e escolhas neste servidor para aproximar participantes, entregar mensagens privadas de serviço e manter a segurança. A outra pessoa verá sua conta, apelido, bio e interesses em comum. A equipe pode consultar denúncias. Não gravamos voz nem lemos o conteúdo das conversas. Não envie dados sensíveis. Votos são cifrados e apagados ao concluir ou em 24 h. Histórico e avaliações duram até 30 dias. Denúncias e decisões duram até 180 dias. Perfil e matches ficam até a exclusão. Bloqueios e sanções podem persistir por segurança. Use /perfil para corrigir, /excluir-perfil para revogar e apagar, e procure a administração para acesso, revisão ou outros direitos. Consulte a política do servidor antes de aceitar.",
+    "Somente para maiores de 18 anos. O Freya usa ID, perfil, fila e escolhas neste servidor para aproximar participantes, entregar mensagens privadas de serviço e manter a segurança. A outra pessoa verá sua conta, apelido, bio e interesses em comum. A equipe pode consultar denúncias. Não gravamos voz nem lemos o conteúdo das conversas. Não envie dados sensíveis. Votos são cifrados e apagados ao concluir ou em 24 h. Histórico e avaliações duram até 30 dias. Denúncias e decisões duram até 180 dias. Perfil e matches ficam até a exclusão. Bloqueios e sanções podem persistir por segurança. Use /perfil para corrigir, /excluir-perfil para revogar e apagar, e procure a administração para acesso, revisão ou outros direitos. Consulte a política do servidor antes de aceitar." +
+    (process.env.PRIVACY_URL
+      ? "\n\n[Política de privacidade](" + process.env.PRIVACY_URL + ")"
+      : ""),
 };

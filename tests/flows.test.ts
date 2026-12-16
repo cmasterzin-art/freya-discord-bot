@@ -1,4 +1,6 @@
 import "dotenv/config";
+import { ChannelType, MessageFlags, type Interaction } from "discord.js";
+import { handle } from "../src/discord/interactions.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { it, expect, beforeEach, afterAll, vi } from "vitest";
 import {
@@ -31,6 +33,7 @@ const guilds: string[] = [];
 let g: string, now: Date, cfg: Settings;
 function mock() {
   return {
+    authorized: vi.fn(async () => true),
     open: vi.fn<Rooms["open"]>(async (_c, _s, _p, call) =>
       call ? "voice" : "text",
     ),
@@ -98,6 +101,98 @@ afterAll(async () => {
   await db.$disconnect();
 });
 const cycle = () => tick(db, cfg, api, now);
+function button(customId: string, nsfw = true, adult = true) {
+  const channel = {
+    type: ChannelType.GuildText,
+    nsfw,
+    permissionsFor: () => ({ has: () => true }),
+  };
+  return {
+    guildId: g,
+    id: randomUUID(),
+    customId,
+    user: { id: a, bot: false },
+    member: {
+      roles: { cache: new Set(adult ? ["adult"] : []) },
+      pending: false,
+      isCommunicationDisabled: () => false,
+    },
+    channel,
+    guild: { channels: { cache: new Map([["panel", channel]]) } },
+    inCachedGuild: () => true,
+    isButton: () => true,
+    isModalSubmit: () => false,
+    isChatInputCommand: () => false,
+    isStringSelectMenu: () => false,
+    deferred: true,
+    deferReply: vi.fn(),
+    editReply: vi.fn(),
+  };
+}
+it("valida canal e cargo 18+ no roteador e responde em privado", async () => {
+  for (const i of [
+    button("join:texto", false),
+    button("join:texto", true, false),
+  ]) {
+    await handle(db, i as unknown as Interaction);
+    expect(i.deferReply).toHaveBeenCalledWith({
+      flags: MessageFlags.Ephemeral,
+    });
+    expect(await run(waiting)).toHaveLength(0);
+  }
+  const i = button("join:texto");
+  await handle(db, i as unknown as Interaction);
+  expect(i.editReply.mock.calls[0]?.[0].content).toContain("Busca iniciada");
+  expect(await run(waiting)).toHaveLength(1);
+});
+it("cancela e limpa a sala após perda da autorização", async () => {
+  const s = await live();
+  api.authorized.mockResolvedValue(false);
+  await tick(db, cfg, api, now, true);
+  expect((await run((c) => member(c, s.id, a))).phase).toBe("CLOSED");
+  expect(api.remove).toHaveBeenCalledWith("text");
+});
+it("cancela a confirmação se o membro sair do servidor", async () => {
+  const s = await pending();
+  api.authorized.mockResolvedValue(false);
+  await cycle();
+  expect((await run((c) => member(c, s.id, a))).phase).toBe("CLOSED");
+  expect(api.deliver).not.toHaveBeenCalled();
+});
+it("abre uma conversa de voz desde o início na fila flexível", async () => {
+  await run((c) => join(c, a, "voz"));
+  await run((c) => join(c, b, "flex"));
+  const s = await run(dispatch);
+  expect(s?.mode).toBe("voz");
+  await run((c) => confirm(c, a, s!.id, true));
+  await cycle();
+  expect(api.open).not.toHaveBeenCalled();
+  await run((c) => confirm(c, b, s!.id, true));
+  await cycle();
+  expect(api.open.mock.calls[0]?.[1].mode).toBe("voz");
+});
+it("falha sem revelar um voto adulterado", async () => {
+  const id = await done();
+  await run((c) => vote(c, a, id, true));
+  await db.session.update({
+    where: { guild: g, id },
+    data: { voteA: randomBytes(29).toString("base64") },
+  });
+  await expect(run((c) => vote(c, b, id, true))).rejects.toThrow();
+  expect(await db.link.count({ where: { guild: g } })).toBe(0);
+});
+it("página de denúncias mantém a última conversa enquanto há outra ativa", async () => {
+  await done();
+  await create("c");
+  await run((c) => join(c, a, "texto"));
+  await run((c) => join(c, "c", "texto"));
+  const s = await run(dispatch);
+  await run((c) => confirm(c, a, s!.id, true));
+  await run((c) => confirm(c, "c", s!.id, true));
+  await cycle();
+  const history = await run((c) => status(c, a, 1, true));
+  expect(history.embeds[0]?.toJSON().description).toContain(b);
+});
 async function pending() {
   await Promise.all([
     run((c) => join(c, a, "flex")),

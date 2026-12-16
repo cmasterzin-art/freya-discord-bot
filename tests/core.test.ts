@@ -102,6 +102,10 @@ describe("componentes e autorização", () => {
     expect(rules[0]?.deny).toContain(P.ViewChannel);
     expect(rules[2]?.allow).toContain(P.Connect);
     expect(rules[2]?.allow).not.toContain(P.ManageChannels);
+    for (const r of rules)
+      expect([...(r.allow ?? []), ...(r.deny ?? [])]).not.toContain(
+        P.ManageRoles,
+      );
   });
   it("nega privilégios sem o cargo do servidor", () => {
     expect(adminAllowed(false, ["outro"], cfg)).toBe(false);

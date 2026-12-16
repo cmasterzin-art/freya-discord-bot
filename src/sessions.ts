@@ -228,5 +228,7 @@ export async function control(
     ? voice
       ? "Voz autorizada pelos dois. A call será criada."
       : "Os dois concordaram. Mais dez minutos!"
-    : "Pedido registrado. Para concordar, a outra pessoa deve clicar no mesmo botão.";
+    : voice
+      ? "Pedido de call enviado. Para concordar, a outra pessoa deve clicar em Criar call."
+      : "Pedido de extensão enviado. Para concordar, a outra pessoa deve clicar em Estender 10 min.";
 }

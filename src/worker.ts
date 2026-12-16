@@ -12,6 +12,7 @@ import type { Notice, Profile, Session, Settings } from "./generated/client.js";
 import { dispatch, waiting } from "./queue.js";
 import { activate, cancelPending, finish } from "./sessions.js";
 export interface Rooms {
+  authorized(cfg: Settings, user: string): Promise<boolean>;
   open(
     cfg: Settings,
     s: Session,
@@ -117,6 +118,21 @@ export async function tick(
         return;
       }
       if (
+        maintenance &&
+        s.phase === "LIVE" &&
+        (!(await api.authorized(cfg, s.a)) || !(await api.authorized(cfg, s.b)))
+      ) {
+        await run(async (ctx) => {
+          const fresh = await ctx.tx.session.findFirst({
+            where: { guild, id, phase: "LIVE" },
+          });
+          if (fresh) await finish(ctx, fresh, true);
+        });
+        for (const channel of [s.room, s.call])
+          if (channel) await api.remove(channel);
+        return;
+      }
+      if (
         s.phase === "LIVE" &&
         s.room &&
         (!api.present(s.room) || (s.call && !api.present(s.call)))
@@ -193,6 +209,16 @@ export async function tick(
       )
         return;
       try {
+        if (!(await api.authorized(cfg, n.user))) {
+          await run(async (ctx) => {
+            const s = await ctx.tx.session.findFirst({
+              where: { id: n.session, guild, phase: "PENDING" },
+            });
+            if (s) await cancelPending(ctx, s, n.user);
+            await ctx.tx.notice.deleteMany({ where: { guild, id: n.id } });
+          });
+          return;
+        }
         await api.deliver(cfg, n);
         await db.notice.deleteMany({ where: { guild, id: n.id } });
       } catch (e) {
