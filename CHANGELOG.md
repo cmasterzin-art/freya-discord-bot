@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## v0.5.0 · 16 de dezembro de 2026
+
+- **Reencontros liberados:** quem está na fila é pareado com quem estiver lá, mesmo que já tenham conversado antes. Sai a regra de "último parceiro".
+- **Mascote:** a foto do bot agora é a Freya em 2D (tranças loiras, coroa de flores, manto de penas de falcão e o colar Brísingamen).
+- **Auditoria e correções:**
+  - O worker forma todos os pares possíveis a cada ciclo (antes, um par a cada 5 segundos).
+  - A avaliação aceita "Sim", "nao", "S", "N" e variações; antes só "sim" ou "não" exatos.
+  - Vírgulas sobrando no campo de idiomas não invalidam mais o perfil.
+  - O aceite de um convite de reencontro não fala mais em "confirmar disponibilidade".
+  - Dependências de produção sem vulnerabilidades conhecidas (`npm audit`).
+
 ## v0.4.2 · 15 de dezembro de 2026
 
 - **Salas com o @ das pessoas:** `<@ 1> ♡ <@ 2>`, usando o nome de usuário do Discord (texto: `ana-♡-bia`; voz: `ana ♡ bia`). A recuperação de salas passou a usar as permissões das duas pessoas, e não o nome.

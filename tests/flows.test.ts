@@ -211,6 +211,18 @@ async function done() {
   await run((c) => control(c, b, s.id, "end"));
   return s.id;
 }
+it("forma todos os pares possíveis no mesmo ciclo", async () => {
+  await create("c");
+  await create("d");
+  for (const u of [a, b, "c", "d"]) await run((c) => join(c, u, "texto"));
+  await cycle();
+  expect(
+    await db.session.count({
+      where: { guild: g, phase: { in: ["OPENING", "LIVE"] } },
+    }),
+  ).toBe(2);
+  expect(await run(waiting)).toHaveLength(0);
+});
 it("serializa entradas duplicadas e workers concorrentes", async () => {
   const results = await Promise.allSettled(
     [a, a, b, b].map((u) => run((c) => join(c, u, "flex"))),
@@ -345,14 +357,14 @@ it("suporta votos simultâneos e novo convite só pelo outro participante", asyn
     await db.session.count({ where: { guild: g, phase: "OPENING" } }),
   ).toBe(1);
 });
-it("expira voto unilateral e impede reencontro consecutivo", async () => {
+it("expira voto unilateral e permite reencontro imediato", async () => {
   const id = await done();
   await run((c) => vote(c, b, id, true));
   now = after(now, day);
   await cycle();
   expect((await run((c) => member(c, id, a))).voteB).toBeNull();
   await expect(run((c) => vote(c, a, id, true))).rejects.toThrow();
-  expect(await pending()).toBeUndefined();
+  expect((await pending())?.phase).toBe("OPENING");
 });
 it("persiste bloqueios e interrompe sessões", async () => {
   const s = await live();

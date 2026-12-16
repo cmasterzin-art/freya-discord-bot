@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { choose, compatible, score, type Candidate } from "../src/matching.js";
 import { after, minute } from "../src/db.js";
 import { adminAllowed, details } from "../src/profiles.js";
+import { feedback } from "../src/moderation.js";
 import { commands } from "../src/discord/commands.js";
 import { weights } from "../src/discord/admin.js";
 import { permissions } from "../src/discord/gateway.js";
@@ -60,11 +61,11 @@ describe("seleção", () => {
     expect(
       choose([a, person("d", 1, "Pets"), c], new Set(), true, w, now)?.right,
     ).toEqual(c));
-  it("ignora bloqueios em qualquer direção e pares consecutivos", () => {
+  it("ignora bloqueios em qualquer direção e permite reencontros", () => {
     expect(choose([a, b], new Set(["b:a"]), true, w, now)).toBeUndefined();
     const x = person("x");
     x.profile.lastPartner = a.user;
-    expect(choose([a, x], new Set(), true, w, now)).toBeUndefined();
+    expect(choose([a, x], new Set(), true, w, now)?.right).toEqual(x);
   });
 });
 describe("componentes e autorização", () => {
@@ -85,6 +86,22 @@ describe("componentes e autorização", () => {
       profileView(a.profile).components.map((r) => r.toJSON()),
     ).toHaveLength(4);
   });
+  it("aceita sim e não em qualquer grafia na avaliação", () => {
+    for (const [v, r] of [
+      ["Sim", "sim"],
+      [" S ", "sim"],
+      ["nao", "não"],
+      ["NÃO", "não"],
+      ["n", "não"],
+    ])
+      expect(
+        feedback.parse({ stars: "5", respectful: v, behavior: "" }).respectful,
+      ).toBe(r);
+    expect(
+      feedback.safeParse({ stars: "5", respectful: "talvez", behavior: "" })
+        .success,
+    ).toBe(false);
+  });
   it("exige aceite e impede menções", () => {
     const form = {
       alias: "Ana",
@@ -93,6 +110,12 @@ describe("componentes e autorização", () => {
       consent: "ACEITO",
     };
     expect(details.parse(form).languages).toEqual(["pt", "en"]);
+    expect(
+      details.parse({ ...form, languages: "pt, en, , pt," }).languages,
+    ).toEqual(["pt", "en"]);
+    expect(details.safeParse({ ...form, languages: " , " }).success).toBe(
+      false,
+    );
     expect(details.safeParse({ ...form, consent: "" }).success).toBe(false);
     expect(details.safeParse({ ...form, bio: "@here" }).success).toBe(false);
   });

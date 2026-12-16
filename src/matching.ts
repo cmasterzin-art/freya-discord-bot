@@ -50,8 +50,6 @@ export function choose(
       if (
         !compatible(a.mode, b.mode, voice) ||
         a.user === b.user ||
-        a.profile.lastPartner === b.user ||
-        b.profile.lastPartner === a.user ||
         blocked.has(a.user + ":" + b.user) ||
         blocked.has(b.user + ":" + a.user) ||
         !extraFilters.every((f) => f(a.profile, b.profile))

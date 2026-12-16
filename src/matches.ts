@@ -122,8 +122,8 @@ export async function reconnect(
     link.invitedBy === target && link.until && link.until > now,
     "Convite expirado.",
   );
-  await reserve(ctx, a, b, "texto", true);
+  await reserve(ctx, a, b, "texto");
   await tx.notice.deleteMany({ where: invitation });
   await tx.link.update({ where, data: { invitedBy: null, until: null } });
-  return "Abra /conversa para confirmar a disponibilidade de vocês.";
+  return "Convite aceito! A sala de vocês está sendo criada. Abra Minha conversa para entrar.";
 }

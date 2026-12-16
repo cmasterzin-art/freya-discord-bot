@@ -62,21 +62,15 @@ export async function notify(
 ) {
   for (const u of [s.a, s.b]) await notice(ctx, u, s.id, kind, expires);
 }
-export async function reserve(
-  ctx: Context,
-  x: string,
-  y: string,
-  mode: Mode,
-  repeat = false,
-) {
+export async function reserve(ctx: Context, x: string, y: string, mode: Mode) {
   const { tx, g: guild, now } = ctx;
   const cfg = await settings(ctx);
   check(x !== y && cfg.enabled && (cfg.voice || mode === "texto"));
   const { a, b } = pair(x, y);
   await unblocked(ctx, a, b);
   for (const u of [a, b]) {
-    const p = await eligible(ctx, u);
-    check(repeat || p.lastPartner !== other({ a, b }, u));
+    // v0.5: reencontros são permitidos; quem está na fila conversa com quem estiver lá.
+    await eligible(ctx, u);
     check(!(await current(ctx, u)), "Já existe uma conversa em andamento.");
   }
   check(

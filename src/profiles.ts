@@ -17,7 +17,14 @@ export const details = z.object({
   languages: z
     .string()
     .max(100)
-    .transform((s) => [...new Set(s.split(",").map((x) => x.trim()))])
+    .transform((s) => [
+      ...new Set(
+        s
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ),
+    ])
     .pipe(z.array(safe(24)).min(1).max(6)),
   consent: team ? z.undefined().optional() : z.literal("ACEITO"),
 });

@@ -41,7 +41,15 @@ export async function report(
 }
 export const feedback = z.object({
   stars: z.coerce.number().int().min(1).max(5),
-  respectful: z.enum(["sim", "não"]),
+  respectful: z.preprocess(
+    (v) =>
+      typeof v === "string"
+        ? v.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")
+        : v,
+    z
+      .enum(["sim", "s", "nao", "n"])
+      .transform((v) => (v.startsWith("s") ? "sim" : "não")),
+  ),
   behavior: z.union([safe(200), z.literal("")]),
 });
 export async function review(

@@ -88,7 +88,8 @@ export async function tick(
   await run(async (ctx) => {
     await expire(ctx);
     if (maintenance) await purge(ctx);
-    await dispatch(ctx);
+    // Forma todos os pares possíveis no ciclo (o limite de salas vale em dispatch).
+    for (let n = 0; n < 25 && (await dispatch(ctx)); n++);
   });
   const sessions = await db.session.findMany({
     where: {
