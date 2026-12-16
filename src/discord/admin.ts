@@ -1,0 +1,177 @@
+import {
+  PermissionFlagsBits as P,
+  ChannelType as C,
+  type ChatInputCommandInteraction,
+} from "discord.js";
+import { z } from "zod";
+import { check, type Context } from "../db.js";
+import { adminAllowed, settings } from "../profiles.js";
+import { decide } from "../moderation.js";
+import { privateChannel, validateChannels } from "./gateway.js";
+import { card, clean, time } from "./views.js";
+import { waiting } from "../queue.js";
+export const weights = z
+  .string()
+  .regex(/^\d{1,3}(,\d{1,3}){3}$/)
+  .transform((s) => s.split(",").map(Number))
+  .refine((v) => v.reduce((a, b) => a + b, 0) === 100);
+export async function admin(
+  ctx: Context,
+  i: ChatInputCommandInteraction<"cached">,
+) {
+  const { tx, g: guild } = ctx,
+    o = i.options,
+    where = { guild },
+    manage = i.memberPermissions.has(P.ManageGuild);
+  if (i.commandName === "setup") {
+    check(manage, "É necessário Gerenciar servidor.");
+    const adult = o.getRole("adultos", true),
+      staff = o.getRole("equipe");
+    check(
+      !adult.managed &&
+        adult.id !== guild &&
+        staff?.id !== adult.id &&
+        staff?.id !== guild &&
+        !staff?.managed,
+      "Use cargos distintos, sem @everyone ou integrações.",
+    );
+    const data = {
+      panel: o.getChannel("painel", true).id,
+      category: o.getChannel("categoria", true).id,
+      moderation: o.getChannel("moderacao", true).id,
+      roles: staff ? [staff.id] : [],
+      adultRole: adult.id,
+    };
+    validateChannels(i.guild, data);
+    const previous = await tx.settings.findUnique({ where });
+    await tx.settings.upsert({
+      where,
+      create: { guild, ...data },
+      update: {
+        ...data,
+        message: previous?.panel === data.panel ? previous.message : null,
+      },
+    });
+    return (
+      "Configuração salva. O painel será publicado em <#" + data.panel + ">."
+    );
+  }
+  const cfg = await settings(ctx);
+  check(
+    adminAllowed(manage, [...i.member.roles.cache.keys()], cfg),
+    "Acesso exclusivo da equipe.",
+  );
+  const action = o.getSubcommand();
+  if (action === "cargo") {
+    check(manage, "Apenas quem gerencia o servidor pode delegar acesso.");
+    const role = o.getRole("cargo", true);
+    check(role.id !== guild && role.id !== cfg.adultRole && !role.managed);
+    const roles = new Set(cfg.roles);
+    if (o.getBoolean("adicionar", true)) roles.add(role.id);
+    else roles.delete(role.id);
+    await tx.settings.update({ where, data: { roles: [...roles] } });
+    return "Cargos atualizados.";
+  }
+  if (action === "configurar") {
+    const raw = o.getString("pesos");
+    const data = {
+      duration: o.getInteger("duracao") ?? cfg.duration,
+      capacity: o.getInteger("limite") ?? cfg.capacity,
+      weights: raw ? weights.parse(raw) : cfg.weights,
+      enabled: o.getBoolean("buscas") ?? cfg.enabled,
+      voice: o.getBoolean("voz") ?? cfg.voice,
+      extend: o.getBoolean("extensao") ?? cfg.extend,
+      reviews: o.getBoolean("avaliacoes") ?? cfg.reviews,
+    };
+    await tx.settings.update({ where, data });
+    if (!data.enabled || !data.voice)
+      await tx.ticket.deleteMany({
+        where: { guild, mode: data.enabled ? "voz" : undefined },
+      });
+    const on = (b: boolean) => (b ? "sim" : "não");
+    return [
+      "Duração de " + data.duration + " min",
+      "Limite de " + data.capacity + " sessões",
+      "Pesos " + data.weights.join(" / "),
+      "Buscas • " + on(data.enabled),
+      "Voz • " + on(data.voice),
+      "Extensão • " + on(data.extend),
+      "Avaliações • " + on(data.reviews),
+    ].join("\n");
+  }
+  if (action === "estatisticas") {
+    const stats = await tx.review.aggregate({
+      where,
+      _avg: { stars: true },
+      _count: true,
+    });
+    return [
+      "Perfis • " + (await tx.profile.count({ where })),
+      "Na fila • " + (await waiting(ctx)).length,
+      "Conversas no histórico • " +
+        (await tx.session.count({ where: { guild, opened: { not: null } } })),
+      "Matches ativos • " + (await tx.link.count({ where })),
+      "Avaliação média • " +
+        (stats._count >= 5
+          ? stats._avg.stars?.toFixed(1)
+          : "amostra insuficiente"),
+    ].join("\n");
+  }
+  check(
+    i.channelId === cfg.moderation &&
+      i.channel?.type === C.GuildText &&
+      privateChannel(i.channel),
+    "Use o canal privado da equipe.",
+  );
+  if (action === "decidir") {
+    const target = o.getUser("pessoa", true);
+    check(!target.bot);
+    await decide(
+      ctx,
+      i.user.id,
+      target.id,
+      z.enum(["suspender", "banir", "liberar"]).parse(o.getString("acao")),
+      o.getString("motivo", true),
+      o.getInteger("minutos") ?? 1440,
+    );
+    return "Decisão aplicada e registrada.";
+  }
+  const query = {
+    where,
+    take: 5,
+    skip: ((o.getInteger("pagina") ?? 1) - 1) * 5,
+    orderBy: { created: "desc" as const },
+  };
+  const items =
+    action === "denuncias"
+      ? (await tx.report.findMany(query)).map(
+          (r) =>
+            time(r.created) +
+            "  ·  <@" +
+            r.user +
+            "> → <@" +
+            r.target +
+            ">\n" +
+            clean(r.reason),
+        )
+      : (await tx.decision.findMany(query)).map(
+          (r) =>
+            time(r.created) +
+            "  ·  <@" +
+            r.staff +
+            "> → <@" +
+            r.target +
+            ">  ·  " +
+            r.action +
+            "\n" +
+            clean(r.reason),
+        );
+  return {
+    embeds: [
+      card(
+        action === "denuncias" ? "Denúncias privadas" : "Decisões",
+        items.join("\n\n").slice(0, 4000) || "Nenhum registro nesta página.",
+      ),
+    ],
+  };
+}

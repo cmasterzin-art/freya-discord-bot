@@ -28,6 +28,7 @@ model Settings {
   message    String?
   category   String
   moderation String
+  adultRole  String
   roles      String[]
   duration   Int      @default(20)
   capacity   Int      @default(10)
@@ -73,8 +74,6 @@ model Session {
   phase    Phase     @default(PENDING)
   accepted String[]
   readyAt  DateTime
-  waitA    DateTime?
-  waitB    DateTime?
   phaseEnd DateTime
   room     String?
   call     String?
