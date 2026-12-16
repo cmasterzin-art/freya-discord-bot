@@ -24,7 +24,7 @@ export interface Rooms {
   warn(id: string): Promise<void>;
   deliver(cfg: Settings, n: Notice): Promise<void>;
   refresh(cfg: Settings, counts: number[]): Promise<string>;
-  orphans(): { id: string; session: string }[];
+  orphans(): { id: string; a: string; b: string }[];
 }
 async function expire(ctx: Context) {
   const { tx, g: guild, now } = ctx;
@@ -181,16 +181,16 @@ export async function tick(
     for (const r of api.orphans())
       await attempt("orphan_failed", async () => {
         const owner = await db.session.findFirst({
-          where: { guild, id: r.session },
+          where: {
+            guild,
+            OR: [
+              { room: r.id },
+              { call: r.id },
+              { a: r.a, b: r.b, phase: { in: ["OPENING", "LIVE"] } },
+            ],
+          },
         });
-        if (
-          owner &&
-          (owner.phase === "OPENING" ||
-            owner.phase === "LIVE" ||
-            owner.room === r.id ||
-            owner.call === r.id)
-        )
-          return;
+        if (owner) return;
         await api.remove(r.id);
       });
   const notices = await db.notice.findMany({

@@ -6,9 +6,7 @@ import {
   type TextChannel,
   type VoiceChannel,
 } from "discord.js";
-import { createHmac } from "node:crypto";
 import { team, allowed } from "../mode.js";
-import { voteKey } from "../matches.js";
 import type { Rooms } from "../worker.js";
 import type {
   Settings,
@@ -18,7 +16,7 @@ import type {
 } from "../generated/client.js";
 import { check } from "../db.js";
 import { copy } from "../i18n/pt-BR.js";
-import { panel, welcome } from "./views.js";
+import { icon, note, panel, welcome } from "./views.js";
 const visible = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory];
 export function permissions(
   guild: string,
@@ -100,14 +98,13 @@ export function validateChannels(
     "Confira as permissões do bot nos canais e na categoria.",
   );
 }
-export function roomName(guild: string, id: string, call: boolean) {
-  const kind = call ? "call" : "sala";
-  const signature = createHmac("sha256", voteKey())
-    .update("freya-room:" + guild + ":" + id + ":" + kind)
-    .digest("hex")
-    .slice(0, 16);
-  return "freya-" + id + "-" + kind + "-" + signature;
+// v0.4: as salas recebem o nome "<id do Discord 1> ♡ <id do Discord 2>".
+// O Discord troca espaços por hífens em canais de texto, então o nome
+// já é gerado no formato que a API devolve, para permitir a recuperação.
+export function roomName(a: string, b: string, voice: boolean) {
+  return voice ? a + " ♡ " + b : a + "-♡-" + b;
 }
+const roomPattern = /^(\d{17,20})(?:-♡-| ♡ )(\d{17,20})$/;
 export class Gateway implements Rooms {
   private signature = "";
   private updated = 0;
@@ -124,16 +121,18 @@ export class Gateway implements Rooms {
     );
   }
   orphans() {
-    const result: { id: string; session: string }[] = [];
+    const result: { id: string; a: string; b: string }[] = [];
     for (const c of this.guild.channels.cache.values()) {
-      const m = /^freya-([0-9a-f-]{36})-(sala|call)-[0-9a-f]{16}$/.exec(c.name);
+      const m = roomPattern.exec(c.name);
       if (
         m?.[1] &&
-        c.name === roomName(this.guild.id, m[1], m[2] === "call") &&
+        m[2] &&
         (c.type === C.GuildText || c.type === C.GuildVoice) &&
-        this.owned(c)
+        this.owned(c) &&
+        c.permissionOverwrites.cache.has(m[1]) &&
+        c.permissionOverwrites.cache.has(m[2])
       )
-        result.push({ id: c.id, session: m[1] });
+        result.push({ id: c.id, a: m[1], b: m[2] });
     }
     return result;
   }
@@ -164,8 +163,18 @@ export class Gateway implements Rooms {
     for (const user of [s.a, s.b]) {
       check(await this.authorized(cfg, user));
     }
-    const name = roomName(g.id, s.id, call);
-    const existing = g.channels.cache.find((c) => c.name === name);
+    const name = roomName(s.a, s.b, voice);
+    const type = voice ? C.GuildVoice : C.GuildText;
+    // Reaproveita apenas uma sala desta mesma sessão (criada após o match),
+    // nunca a de uma conversa anterior entre as mesmas pessoas.
+    const existing = g.channels.cache.find(
+      (c) =>
+        c.name === name &&
+        c.type === type &&
+        c.parentId === cfg.category &&
+        c.createdTimestamp >= +s.readyAt &&
+        c.id !== s.room,
+    );
     const opts = {
       name,
       parent: cfg.category,
@@ -195,11 +204,16 @@ export class Gateway implements Rooms {
     if (call && s.room) {
       const text = g.channels.cache.get(s.room);
       if (text?.type === C.GuildText)
-        await text.send(
-          "Call disponível em <#" +
-            channel.id +
-            ">. Ela termina junto com esta sala.",
-        );
+        await text.send({
+          embeds: [
+            note(
+              icon.voice +
+                "  **Call criada:** <#" +
+                channel.id +
+                ">. Ela termina junto com esta sala.",
+            ),
+          ],
+        });
     }
     return channel.id;
   }
@@ -214,9 +228,15 @@ export class Gateway implements Rooms {
   async warn(id: string) {
     const c = this.guild.channels.cache.get(id);
     check(c?.type === C.GuildText || c?.type === C.GuildVoice);
-    await c.send(
-      "Restam cinco minutos ou menos. A sala será excluída ao final.",
-    );
+    await c.send({
+      embeds: [
+        note(
+          icon.wait +
+            "  **Faltam 5 minutos.** A sala será excluída ao final. Não esqueçam de votar depois!",
+          "warning",
+        ),
+      ],
+    });
   }
   async deliver(cfg: Settings, n: Notice) {
     const texts: Record<string, string> = {
@@ -230,16 +250,24 @@ export class Gateway implements Rooms {
     };
     const message = texts[n.kind];
     check(message);
-    await this.guild.client.users.send(
-      n.user,
-      "**Freya**  ·  " +
-        message +
-        "\nhttps://discord.com/channels/" +
-        cfg.guild +
-        "/" +
-        cfg.panel +
-        (cfg.message ? "/" + cfg.message : ""),
-    );
+    const link =
+      "https://discord.com/channels/" +
+      cfg.guild +
+      "/" +
+      cfg.panel +
+      (cfg.message ? "/" + cfg.message : "");
+    await this.guild.client.users.send(n.user, {
+      embeds: [
+        note(
+          icon.heart +
+            "  **Freya**\n" +
+            message +
+            "\n\n[Abrir o painel](" +
+            link +
+            ")",
+        ),
+      ],
+    });
   }
   async refresh(cfg: Settings, counts: number[]) {
     const sig = JSON.stringify([

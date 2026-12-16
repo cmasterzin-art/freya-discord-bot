@@ -1,8 +1,8 @@
-# Freya · v0.1.0
+# Freya · v0.4.0
 
 **Primeiro a conversa. Depois o match.**
 
-Bot para comunidades adultas no Discord. Duas pessoas confirmam disponibilidade, conversam em uma sala temporária e decidem em privado se querem continuar em contato. A experiência dos participantes ocorre no Discord, em português brasileiro.
+Bot para comunidades adultas no Discord. Quem entra na fila já aceita a próxima pessoa compatível: as duas conversam em uma sala temporária e decidem em privado se querem continuar em contato. A experiência dos participantes ocorre no Discord, em português brasileiro.
 
 [Implantação e convite](DEPLOYMENT.md) · [Arquitetura](ARCHITECTURE.md) · [Privacidade e segurança](SECURITY.md) · [Testes](TESTING.md) · [Histórico](CHANGELOG.md)
 
@@ -10,7 +10,7 @@ Bot para comunidades adultas no Discord. Duas pessoas confirmam disponibilidade,
 
 Para o ambiente interno, defina `FREYA_MODE=team` e deixe `DISCORD_GUILD_ID` vazio para registrar comandos globais. Use um banco exclusivo para a equipe. Registre os comandos e reinicie o processo sempre que mudar de modo. As instruções de maioridade e política pública a seguir correspondem ao modo padrão, `standard`.
 
-Em cada servidor, quem tem **Gerenciar servidor** executa `/setup` com um canal de painel, categoria e canal de moderação privado. O proprietário entra como testador. A opção **testadores** aceita um cargo de acesso sem conceder poderes administrativos. Também é possível liberar uma pessoa com `/admin testador pessoa:@participante adicionar:Sim`. Para remover o acesso individual, selecione Não e confira também os cargos. O acesso da equipe é separado por servidor.
+Em cada servidor, quem tem **Gerenciar servidor** executa `/setup` com um canal de painel, categoria e canal de moderação privado. Desde a v0.4, no modo de equipe todo membro do servidor pode usar o bot: não há lista de testadores nem cargo de acesso. Os comandos administrativos (`/setup`, `/admin`) continuam com a administração.
 
 O formulário interno pede apenas apelido, bio opcional e idiomas. Escolha interesses, objetivo e modalidade nos menus. Use dados fictícios. No modo de equipe, o bot dispensa a URL pública, o cargo de adulto e a declaração de maioridade, não registra aceite e funciona em canais de teste comuns. Controles de idade já impostos pelo Discord continuam valendo. Os consentimentos de conversa, voz, extensão e voto continuam ativos. O modo interno se destina exclusivamente aos ensaios da equipe adulta.
 
@@ -39,7 +39,7 @@ docker compose logs -f bot
 | `/painel` | Mostra privadamente os controles e as três contagens. O painel permanente é mantido pelo bot no canal do setup. |
 | `/perfil` | Apresenta o uso de dados. Digite ACEITO no formulário se tiver 18 anos ou mais e concordar. Escolha interesses, objetivo e modalidade nos menus. |
 | `/buscar` · `/sair` | Usa a modalidade informada ou a do perfil. Uma busca vale 30 minutos. Sair também recusa um convite pendente. |
-| `/conversa` | Confirma em até dois minutos, exibe as salas, oferece controles e dá acesso aos votos e avaliações por 24 horas. |
+| `/conversa` | Exibe as salas, oferece controles e dá acesso aos votos e avaliações por 24 horas. |
 | `/matches` | Lista matches privados, permite convidar de novo, aceitar, recusar, remover e bloquear. Convites valem 15 minutos. |
 | `/denunciar` · `/bloquear` | Denuncia uma conversa atual ou dos últimos 30 dias, ou impede novos encontros com uma pessoa neste servidor. |
 | `/privacidade` · `/excluir-perfil` | Explica o tratamento de dados e permite excluir o perfil após confirmação. |

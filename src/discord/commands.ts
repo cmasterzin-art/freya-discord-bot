@@ -42,13 +42,9 @@ export const commands = [
     )
     .addRoleOption((o) =>
       o
-        .setName(team ? "testadores" : "adultos")
-        .setDescription(
-          team
-            ? "Cargo opcional de acesso para os testes"
-            : "Cargo atribuído após verificação de maioridade",
-        )
-        .setRequired(!team),
+        .setName("adultos")
+        .setDescription("Cargo atribuído após verificação de maioridade")
+        .setRequired(true),
     )
     .addRoleOption((o) =>
       o.setName("equipe").setDescription("Cargo administrativo do Freya"),
@@ -66,8 +62,8 @@ export const commands = [
         ...Object.entries(modes).map(([value, name]) => ({ name, value })),
       ),
   ),
-  command("sair", "Sai da fila ou recusa uma confirmação pendente"),
-  command("conversa", "Confirma presença, abre as salas, vota ou avalia"),
+  command("sair", "Sai da fila de busca"),
+  command("conversa", "Mostra sua sala atual, vota ou avalia"),
   command("matches", "Mostra suas conexões e convites"),
   command("denunciar", "Denuncia uma conversa atual ou recente à equipe"),
   command("bloquear", "Impede novos encontros com uma pessoa").addUserOption(
@@ -80,23 +76,6 @@ export const commands = [
   command("privacidade", "Explica o uso de dados e seus direitos"),
   command("excluir-perfil", "Apaga o perfil e as conexões deste servidor"),
   command("admin", "Configuração, estatísticas e moderação")
-    .addSubcommand((s) =>
-      s
-        .setName("testador")
-        .setDescription("Libera ou revoga acesso individual no modo de equipe")
-        .addUserOption((o) =>
-          o
-            .setName("pessoa")
-            .setDescription("Participante da equipe")
-            .setRequired(true),
-        )
-        .addBooleanOption((o) =>
-          o
-            .setName("adicionar")
-            .setDescription("Sim para liberar, não para remover")
-            .setRequired(true),
-        ),
-    )
     .addSubcommand((s) =>
       s
         .setName("configurar")
@@ -216,7 +195,8 @@ export const commands = [
     ),
 ].map((c) => {
   const data = c.toJSON();
-  if (!team && data.name === "admin")
-    data.options = data.options?.filter((o) => o.name !== "testador");
+  // No modo de testes não existe cargo de acesso: qualquer membro usa o bot.
+  if (team && data.name === "setup")
+    data.options = data.options?.filter((o) => o.name !== "adultos");
   return data;
 });

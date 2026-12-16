@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v0.4.0 · 15 de dezembro de 2026
+
+- **Acesso livre no modo de equipe:** qualquer membro do servidor de testes usa todas as funções. Saem a lista de testadores, o cargo de teste e o subcomando `/admin testador`.
+- **Sem pendência de aceite:** entrar na fila já é o aceite. Ao encontrar alguém, a sessão nasce confirmada pelos dois e a sala abre direto. Reconexões aceitas também abrem direto.
+- **Nome das salas:** `<id do Discord 1> ♡ <id do Discord 2>` (texto: `id1-♡-id2`; voz: `id1 ♡ id2`). A recuperação de salas órfãs passou a usar o par de participantes.
+- **Visual renovado:** paleta própria, emojis em todos os botões, painel com passo a passo e contadores, perfil em campos com checklist, boas-vindas com menção às duas pessoas, avisos, DMs e erros em embeds coloridos.
+
 ## Após v0.1.0 · Testes internos
 
 - Novo modo opcional de equipe com cadastro simplificado, lista de testadores e cargo de teste por servidor.

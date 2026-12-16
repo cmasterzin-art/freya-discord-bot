@@ -53,12 +53,25 @@ function fixture() {
     ["m", mod],
   ]);
   const create = vi.fn(
-    async (opts: { name: string; type: C; nsfw: boolean }) => {
+    async (opts: {
+      name: string;
+      type: C;
+      nsfw: boolean;
+      permissionOverwrites: { id: string }[];
+    }) => {
       const c = {
         ...opts,
         id: "channel",
         parentId: "cat",
-        permissionOverwrites: overwrites,
+        createdTimestamp: Date.now(),
+        permissionOverwrites: {
+          cache: new Collection([
+            ...overwrites.cache,
+            ...opts.permissionOverwrites
+              .filter((o) => o.id !== "g" && o.id !== "bot")
+              .map((o) => [o.id, { id: o.id, allow: yes, deny: yes }] as const),
+          ]),
+        },
         send,
         lastMessageId: null,
       };
@@ -93,8 +106,16 @@ it.each(["texto", "voz"])(
   "cria e recupera a mesma sala privada de %s",
   async (mode) => {
     const { api, create } = fixture();
-    const s = { id: randomUUID(), a: "a", b: "b", mode } as Session;
-    const people = ["a", "b"].map(
+    const a = "111111111111111111",
+      b = "222222222222222222";
+    const s = {
+      id: randomUUID(),
+      a,
+      b,
+      mode,
+      readyAt: new Date(Date.now() - 1000),
+    } as Session;
+    const people = [a, b].map(
       (user) =>
         ({ user, alias: user, bio: "", interests: ["Arte"] }) as Profile,
     );
@@ -102,6 +123,7 @@ it.each(["texto", "voz"])(
     await api.open(cfg, s, people, false);
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]?.[0]).toMatchObject({
+      name: mode === "texto" ? a + "-♡-" + b : a + " ♡ " + b,
       nsfw: true,
       type: mode === "texto" ? C.GuildText : C.GuildVoice,
       parent: "cat",
@@ -112,10 +134,9 @@ it.each(["texto", "voz"])(
         }),
       ]),
     });
-    expect(api.orphans()).toEqual([{ id: "channel", session: s.id }]);
-    expect(roomName("other", s.id, false)).not.toEqual(
-      roomName("g", s.id, false),
-    );
+    expect(api.orphans()).toEqual([{ id: "channel", a, b }]);
+    expect(roomName(a, b, false)).toBe(a + "-♡-" + b);
+    expect(roomName(a, b, true)).toBe(a + " ♡ " + b);
   },
 );
 it("republica o painel removido mas não duplica após erro de acesso", async () => {

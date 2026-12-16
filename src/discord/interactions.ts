@@ -30,11 +30,15 @@ import { admin } from "./admin.js";
 import {
   btn,
   card,
+  icon,
   modal,
+  note,
+  palette,
   panel,
   profileModal,
   profileView,
   row,
+  searching,
 } from "./views.js";
 import { connections, status } from "./private.js";
 import { privateChannel } from "./gateway.js";
@@ -69,9 +73,16 @@ async function route(
     };
   if (name === "erase" || name === "excluir-perfil")
     return {
-      content:
-        "Excluir perfil, histórico pessoal e matches deste servidor? As medidas de segurança continuam válidas.",
-      components: [row(btn("delete", "Confirmar exclusão", B.Danger))],
+      embeds: [
+        card(
+          icon.trash + "  Excluir seu perfil?",
+          "Perfil, histórico pessoal e matches deste servidor serão apagados. As medidas de segurança continuam válidas.",
+          palette.danger,
+        ),
+      ],
+      components: [
+        row(btn("delete", "Confirmar exclusão", B.Danger, icon.trash)),
+      ],
     };
   if (name === "delete") {
     await erase(ctx, user);
@@ -114,7 +125,7 @@ async function route(
       !i.member.pending &&
       !i.member.isCommunicationDisabled(),
     team
-      ? "Acesso restrito aos testadores deste servidor. Peça à administração para usar /admin testador."
+      ? "Seu acesso ao servidor está limitado no momento (verificação pendente ou castigo ativo)."
       : "É necessário o cargo de adulto verificado e acesso ativo.",
   );
   const pc = i.guild.channels.cache.get(cfg.panel);
@@ -164,17 +175,9 @@ async function route(
         (await tx.profile.findUnique({ where: key(guild, user) }))?.mode)
       : arg;
     check(choice, "Complete o perfil em /perfil.");
-    await join(ctx, user, mode.parse(choice));
-    return {
-      content:
-        "Busca iniciada por até 30 minutos. Confira suas DMs ou atualize Minha conversa. Você terá 2 minutos para confirmar.",
-      components: [
-        row(
-          btn("status", "Minha conversa", B.Primary),
-          btn("leave", "Sair da fila"),
-        ),
-      ],
-    };
+    const picked = mode.parse(choice);
+    await join(ctx, user, picked);
+    return searching(picked);
   }
   if (name === "status" || name === "conversa")
     return status(ctx, user, index.parse(arg || 0));
@@ -233,7 +236,9 @@ export async function handle(db: DB, i: Interaction) {
       return;
     }
     await i.editReply(
-      typeof result === "string" ? { content: result } : result,
+      typeof result === "string"
+        ? { content: "", embeds: [note(result)] }
+        : result,
     );
     if (name === "send") {
       const cfg = await db.settings.findUnique({ where: { guild: i.guildId } });
@@ -244,7 +249,15 @@ export async function handle(db: DB, i: Interaction) {
         privateChannel(mod)
       )
         await mod
-          .send("Nova denúncia privada. Use /admin denuncias para consultar.")
+          .send({
+            embeds: [
+              note(
+                icon.report +
+                  "  **Nova denúncia privada.** Use /admin denuncias para consultar.",
+                "danger",
+              ),
+            ],
+          })
           .catch((e) => log("moderation_notice_failed", e));
     }
     if (
@@ -256,7 +269,20 @@ export async function handle(db: DB, i: Interaction) {
       });
       const c = s?.room && i.guild.channels.cache.get(s.room);
       if (c && (c.type === C.GuildText || c.type === C.GuildVoice))
-        await c.send(result).catch((e) => log("shared_notice_failed", e));
+        await c
+          .send({
+            embeds: [
+              note(
+                (name === "topic"
+                  ? icon.topic + "  **Novo assunto:** "
+                  : name === "voice"
+                    ? icon.voice + "  "
+                    : icon.extend + "  ") + result,
+                name === "topic" ? "lilac" : "brand",
+              ),
+            ],
+          })
+          .catch((e) => log("shared_notice_failed", e));
     }
   } catch (e) {
     const content =
@@ -267,9 +293,10 @@ export async function handle(db: DB, i: Interaction) {
           : "Não foi possível concluir agora. Tente novamente.";
     if (!(e instanceof Fault || e instanceof z.ZodError))
       log("interaction_failed", e);
+    const embeds = [note("⚠️  " + content, "danger")];
     if (i.deferred || i.replied) {
-      if (update) await i.followUp({ content, flags: MessageFlags.Ephemeral });
-      else await i.editReply({ content });
-    } else await i.reply({ content, flags: MessageFlags.Ephemeral });
+      if (update) await i.followUp({ embeds, flags: MessageFlags.Ephemeral });
+      else await i.editReply({ content: "", embeds, components: [] });
+    } else await i.reply({ embeds, flags: MessageFlags.Ephemeral });
   }
 }

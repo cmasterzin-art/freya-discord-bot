@@ -30,8 +30,8 @@ O maior resultado vence. A partir de dez minutos na fila, o candidato compatíve
 
 | Estado | Prazo e transição |
 | --- | --- |
-| PENDING | Dois minutos para confirmar. O ticket reservado sai da contagem. Recusa remove quem recusou. No prazo final, os ausentes saem e quem confirmou mantém a antiguidade do ticket válido. |
-| OPENING | Duas confirmações consomem os tickets. A criação é repetível por até dois minutos. Falha persistente cancela a reserva. |
+| PENDING | Legado (até v0.3). Desde a v0.4 o match não passa por aqui; sessões antigas expiram em dois minutos. |
+| OPENING | O match consome os tickets na hora, sem confirmação: entrar na fila já é o aceite. A criação é repetível por até dois minutos. Falha persistente cancela a reserva. |
 | LIVE | Duração contada da abertura efetiva. O aviso é marcado no banco. Extensão bilateral acrescenta dez minutos uma vez. A call adicional compartilha o prazo. |
 | VOTING | Encerramento normal dispara exclusão e consulta privada com 24 horas. Dois votos encerram a votação. Só dois positivos criam o vínculo. |
 | CLOSED | Sem votos pendentes. Os identificadores dos canais aguardam confirmação de exclusão. Bloqueios e interrupções de segurança pulam a votação. |
@@ -42,6 +42,6 @@ Todo acesso de negócio usa o ID do servidor. As operações críticas adquirem 
 
 O ciclo começa no evento de prontidão e aguarda cinco segundos após cada execução. Seleciona até um novo par por servidor e por ciclo. Recarrega prazos, processa canais e avisos e atualiza painéis. A cada 12 ciclos, inclusive no primeiro, reconcilia órfãos, revê acesso às salas e limpa dados vencidos. A precisão depende de latência, volume e limites da API.
 
-Chamadas HTTP ficam fora da transação. Um nome determinístico assinado com HMAC permite recuperar uma sala criada antes de uma queda. A limpeza de órfãos verifica assinatura do servidor e permissões explícitas do bot. Antes de associar o canal, o processo revê a sessão. Se foi cancelada, remove o recurso. Um erro de canal inexistente equivale à exclusão concluída. Outros erros mantêm o vínculo para nova tentativa.
+Chamadas HTTP ficam fora da transação. As salas se chamam `<id 1> ♡ <id 2>` (em canais de texto o Discord grava `<id 1>-♡-<id 2>`). O nome permite recuperar uma sala criada antes de uma queda, desde que seja posterior ao match. A limpeza de órfãos exige o padrão do nome, permissões explícitas do bot e das duas pessoas, e só preserva canais ligados a uma sessão ou ao par com sessão aberta. Antes de associar o canal, o processo revê a sessão. Se foi cancelada, remove o recurso. Um erro de canal inexistente equivale à exclusão concluída. Outros erros mantêm o vínculo para nova tentativa.
 
 As DMs usam uma fila persistente com recuo exponencial limitado a 15 minutos e prazo por evento. Uma queda entre entrega e confirmação pode duplicar um aviso. O estado de negócio continua protegido por transações. Use **uma instância** porque o trabalho externo não usa eleição de líder. SIGTERM e SIGINT interrompem novas tarefas e aguardam as pendentes por até 25 segundos.

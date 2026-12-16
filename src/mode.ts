@@ -2,16 +2,13 @@ import type { Settings } from "./generated/client.js";
 
 export const team = process.env.FREYA_MODE === "team";
 export const teamInfo =
-  "Ambiente da equipe. Use dados fictícios. Ao criar o perfil, você ativa os avisos da Freya por mensagem privada. Use /excluir-perfil para apagar os dados de teste.";
+  "Ambiente de testes: todas as funções estão liberadas para quem está neste servidor. Use dados fictícios. Ao criar o perfil, você ativa os avisos da Freya por mensagem privada. Use /excluir-perfil para apagar os dados de teste.";
 export function allowed(
   cfg: Settings,
-  user: string,
+  _user: string,
   role: (id: string) => boolean,
 ) {
-  if (team)
-    return (
-      cfg.team &&
-      (cfg.testers.includes(user) || !!(cfg.testRole && role(cfg.testRole)))
-    );
+  // No modo de testes o bot é liberado para todos os membros do servidor.
+  if (team) return cfg.team;
   return !cfg.team && !!cfg.adultRole && role(cfg.adultRole);
 }

@@ -84,19 +84,21 @@ export async function reserve(
       cfg.capacity,
     "Todas as salas estão ocupadas.",
   );
-  const s = await tx.session.create({
+  // v0.4: quem entrou na fila já aceitou o que vier. A sessão nasce
+  // confirmada pelos dois e vai direto para a abertura da sala.
+  await tx.ticket.deleteMany({ where: { guild, user: { in: [a, b] } } });
+  return tx.session.create({
     data: {
       guild,
       a,
       b,
       mode,
       readyAt: now,
+      phase: "OPENING",
       phaseEnd: after(now, 2 * minute),
-      accepted: [],
+      accepted: [a, b],
     },
   });
-  await notify(ctx, s, "pending");
-  return s;
 }
 export async function finish(ctx: Context, s: Session, cancel = false) {
   const { tx, g: guild, now } = ctx;

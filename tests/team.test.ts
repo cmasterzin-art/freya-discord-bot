@@ -15,10 +15,10 @@ const cfg = {
   enabled: true,
   voice: true,
 } as Settings;
-it("libera o titular ou o cargo configurado, sem acesso geral", () => {
+it("libera todos os membros do servidor de testes, sem lista de testadores", () => {
   expect(allowed(cfg, "owner", () => false)).toBe(true);
-  expect(allowed(cfg, "other", (id) => id === "staff")).toBe(true);
-  expect(allowed(cfg, "other", () => false)).toBe(false);
+  expect(allowed(cfg, "other", () => false)).toBe(true);
+  expect(allowed({ ...cfg, testers: [] }, "other", () => false)).toBe(true);
   expect(allowed({ ...cfg, team: false }, "owner", () => true)).toBe(false);
 });
 it("remove autodeclaração e texto de aceite das telas internas", () => {
@@ -31,7 +31,7 @@ it("remove autodeclaração e texto de aceite das telas internas", () => {
     ]),
   ).not.toMatch(/ACEITO|18\+|maioridade/);
 });
-it("permite registrar comandos globais em servidores com testadores opcionais", () => {
+it("registra comandos sem gestão de testadores nem cargo de acesso", () => {
   expect(commands).toHaveLength(12);
   expect(
     commands.every(
@@ -39,16 +39,15 @@ it("permite registrar comandos globais em servidores com testadores opcionais", 
         c.nsfw === false && c.contexts?.length === 1 && c.contexts[0] === 0,
     ),
   ).toBe(true);
+  const setup = commands.find((c) => c.name === "setup")?.options ?? [];
   expect(
-    commands
-      .find((c) => c.name === "setup")
-      ?.options?.find((o) => o.name === "testadores"),
-  ).toMatchObject({ required: false });
+    setup.some((o) => o.name === "testadores" || o.name === "adultos"),
+  ).toBe(false);
   expect(
     commands
       .find((c) => c.name === "admin")
       ?.options?.some((o) => o.name === "testador"),
-  ).toBe(true);
+  ).toBe(false);
 });
 it("salva o perfil de teste sem produzir um registro falso de consentimento", async () => {
   if (!process.env.TEST_DATABASE_URL)

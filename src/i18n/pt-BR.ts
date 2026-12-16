@@ -45,7 +45,7 @@ export const copy = {
   vote: "Gostaria de continuar conversando com essa pessoa?",
   matched: "Deu match! Vocês dois gostariam de continuar conversando.",
   pending: "Há uma conexão disponível. Confirme sua presença em até 2 minutos.",
-  live: "Sua sala está pronta. Abra Minha conversa para entrar.",
+  live: "Encontramos alguém para você! Sua sala já está aberta. Abra **Minha conversa** no painel para entrar.",
   invite:
     "Você recebeu um convite para conversar de novo. Abra Minhas conexões.",
   privacy:

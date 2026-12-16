@@ -142,7 +142,9 @@ it("valida canal e cargo 18+ no roteador e responde em privado", async () => {
   }
   const i = button("join:texto");
   await handle(db, i as unknown as Interaction);
-  expect(i.editReply.mock.calls[0]?.[0].content).toContain("Busca iniciada");
+  expect(i.editReply.mock.calls[0]?.[0].embeds[0].toJSON().title).toContain(
+    "Procurando",
+  );
   expect(await run(waiting)).toHaveLength(1);
 });
 it("cancela e limpa a sala após perda da autorização", async () => {
@@ -152,22 +154,23 @@ it("cancela e limpa a sala após perda da autorização", async () => {
   expect((await run((c) => member(c, s.id, a))).phase).toBe("CLOSED");
   expect(api.remove).toHaveBeenCalledWith("text");
 });
-it("cancela a confirmação se o membro sair do servidor", async () => {
+it("abre a sala direto após o match, sem pedir confirmação", async () => {
   const s = await pending();
-  api.authorized.mockResolvedValue(false);
+  expect(s.phase).toBe("OPENING");
+  expect(s.accepted.sort()).toEqual([a, b].sort());
+  expect(await run(waiting)).toHaveLength(0);
+  expect(await db.notice.count({ where: { guild: g, kind: "pending" } })).toBe(
+    0,
+  );
   await cycle();
-  expect((await run((c) => member(c, s.id, a))).phase).toBe("CLOSED");
-  expect(api.deliver).not.toHaveBeenCalled();
+  expect(api.open).toHaveBeenCalledTimes(1);
+  expect((await run((c) => member(c, s.id, a))).phase).toBe("LIVE");
 });
 it("abre uma conversa de voz desde o início na fila flexível", async () => {
   await run((c) => join(c, a, "voz"));
   await run((c) => join(c, b, "flex"));
   const s = await run(dispatch);
   expect(s?.mode).toBe("voz");
-  await run((c) => confirm(c, a, s!.id, true));
-  await cycle();
-  expect(api.open).not.toHaveBeenCalled();
-  await run((c) => confirm(c, b, s!.id, true));
   await cycle();
   expect(api.open.mock.calls[0]?.[1].mode).toBe("voz");
 });
@@ -186,9 +189,7 @@ it("página de denúncias mantém a última conversa enquanto há outra ativa", 
   await create("c");
   await run((c) => join(c, a, "texto"));
   await run((c) => join(c, "c", "texto"));
-  const s = await run(dispatch);
-  await run((c) => confirm(c, a, s!.id, true));
-  await run((c) => confirm(c, "c", s!.id, true));
+  await run(dispatch);
   await cycle();
   const history = await run((c) => status(c, a, 1, true));
   expect(history.embeds[0]?.toJSON().description).toContain(b);
@@ -201,9 +202,7 @@ async function pending() {
   return (await run(dispatch))!;
 }
 async function opening() {
-  const s = await pending();
-  await Promise.all([a, b].map((u) => run((c) => confirm(c, u, s.id, true))));
-  return s.id;
+  return (await pending()).id;
 }
 async function live() {
   const id = await opening();
@@ -242,13 +241,12 @@ it("impede reutilizar uma interação e limita rajadas", async () => {
   for (let i = 1; i < 12; i++) await hit(i);
   await expect(hit(12)).rejects.toThrow("Aguarde");
 });
-it("recupera a espera de quem respondeu após timeout", async () => {
+it("encerra a abertura que não conclui no prazo", async () => {
   const s = await pending();
-  await run((c) => confirm(c, a, s.id, true));
   now = after(now, 3 * minute);
   await cycle();
   expect(api.open).not.toHaveBeenCalled();
-  expect((await run(waiting)).map((t) => t.user)).toEqual([a]);
+  expect((await run((c) => member(c, s.id, a))).phase).toBe("CLOSED");
 });
 it("nega terceiro e servidor diferente", async () => {
   const s = await pending();
@@ -315,8 +313,9 @@ it("repete falhas da API ao abrir, enviar DM e excluir sem perder estado", async
 it("reconcilia canais órfãos sem apagar a sala ativa", async () => {
   const s = await live();
   api.orphans.mockReturnValue([
-    { id: "bad", session: randomUUID() },
-    { id: "text", session: s.id },
+    { id: "bad", a: "333333333333333333", b: "444444444444444444" },
+    { id: "text", a, b },
+    { id: "pending", a: s.a, b: s.b },
   ]);
   await tick(db, cfg, api, now, true);
   expect(api.remove.mock.calls).toEqual([["bad"]]);
@@ -346,7 +345,7 @@ it("suporta votos simultâneos e novo convite só pelo outro participante", asyn
   expect((await run((c) => connections(c, b, 0))).components).toHaveLength(1);
   await run((c) => reconnect(c, b, a, "accept"));
   expect(
-    await db.session.count({ where: { guild: g, phase: "PENDING" } }),
+    await db.session.count({ where: { guild: g, phase: "OPENING" } }),
   ).toBe(1);
 });
 it("expira voto unilateral e impede reencontro consecutivo", async () => {
