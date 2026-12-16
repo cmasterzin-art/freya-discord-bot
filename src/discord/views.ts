@@ -10,6 +10,7 @@ import {
   escapeMarkdown,
 } from "discord.js";
 import type { Profile, Session, Settings } from "../generated/client.js";
+import { team, teamInfo } from "../mode.js";
 import { complete } from "../profiles.js";
 import { copy, interests, modes, goals, topics } from "../i18n/pt-BR.js";
 import { common } from "../matching.js";
@@ -39,7 +40,9 @@ export function panel(cfg: Settings, counts: number[]) {
     )
     .setFooter({
       text: cfg.enabled
-        ? "18+   •   Confirme sua presença em Minha conversa   •   /privacidade"
+        ? team
+          ? "Teste da equipe   •   Confirme sua presença em Minha conversa"
+          : "18+   •   Confirme sua presença em Minha conversa   •   /privacidade"
         : "Buscas pausadas pela administração",
     });
   return {
@@ -84,12 +87,29 @@ export function modal(
   return m;
 }
 export function profileModal(p: Profile | null) {
-  return modal("details", "Freya • Perfil de adulto", [
-    ["alias", "Apelido", 32, p?.alias],
-    ["bio", "Bio curta, sem dados sensíveis", 160, p?.bio, true],
-    ["languages", "Idiomas separados por vírgula", 100, p?.languages.join(",")],
-    ["consent", "Tenho 18+ e aceito o uso e as DMs • ACEITO", 6],
-  ]);
+  return modal(
+    "details",
+    team ? "Freya • Perfil de teste" : "Freya • Perfil de adulto",
+    [
+      ["alias", "Apelido", 32, p?.alias],
+      ["bio", "Bio curta, sem dados sensíveis", 160, p?.bio, true],
+      [
+        "languages",
+        "Idiomas separados por vírgula",
+        100,
+        p?.languages.join(","),
+      ],
+      ...(team
+        ? []
+        : [
+            ["consent", "Tenho 18+ e aceito o uso e as DMs • ACEITO", 6] as [
+              string,
+              string,
+              number,
+            ],
+          ]),
+    ],
+  );
 }
 function select(
   id: string,
@@ -115,7 +135,15 @@ function select(
 }
 export function profileView(p: Profile | null) {
   const buttons = row(
-    btn("edit", p ? "Editar dados" : "Criar perfil", B.Primary),
+    btn(
+      "edit",
+      p
+        ? "Editar dados"
+        : team
+          ? "Criar perfil e receber avisos"
+          : "Criar perfil",
+      B.Primary,
+    ),
     btn("erase", "Excluir perfil", B.Danger),
   );
   if (!p)
@@ -123,8 +151,10 @@ export function profileView(p: Profile | null) {
       embeds: [
         card(
           "Seu perfil",
-          copy.privacy +
-            "\n\nAo digitar **ACEITO**, você confirma ter 18 anos ou mais e autoriza esse uso e as mensagens privadas de serviço.",
+          team
+            ? teamInfo
+            : copy.privacy +
+                "\n\nAo digitar **ACEITO**, você confirma ter 18 anos ou mais e autoriza esse uso e as mensagens privadas de serviço.",
         ),
       ],
       components: [buttons],

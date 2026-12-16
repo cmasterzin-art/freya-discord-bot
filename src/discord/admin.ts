@@ -3,6 +3,7 @@ import {
   ChannelType as C,
   type ChatInputCommandInteraction,
 } from "discord.js";
+import { team } from "../mode.js";
 import { z } from "zod";
 import { check, type Context } from "../db.js";
 import { adminAllowed, settings } from "../profiles.js";
@@ -25,12 +26,12 @@ export async function admin(
     manage = i.memberPermissions.has(P.ManageGuild);
   if (i.commandName === "setup") {
     check(manage, "É necessário Gerenciar servidor.");
-    const adult = o.getRole("adultos", true),
+    const adult = team ? o.getRole("testadores") : o.getRole("adultos", true),
       staff = o.getRole("equipe");
     check(
-      !adult.managed &&
-        adult.id !== guild &&
-        staff?.id !== adult.id &&
+      !adult?.managed &&
+        adult?.id !== guild &&
+        (!adult || staff?.id !== adult.id) &&
         staff?.id !== guild &&
         !staff?.managed,
       "Use cargos distintos, sem @everyone ou integrações.",
@@ -40,13 +41,19 @@ export async function admin(
       category: o.getChannel("categoria", true).id,
       moderation: o.getChannel("moderacao", true).id,
       roles: staff ? [staff.id] : [],
-      adultRole: adult.id,
+      team,
+      adultRole: team ? null : adult!.id,
+      testRole: team ? (adult?.id ?? null) : null,
     };
     validateChannels(i.guild, data);
     const previous = await tx.settings.findUnique({ where });
+    check(
+      !previous || previous.team === team,
+      "Use um banco de dados separado para cada ambiente.",
+    );
     await tx.settings.upsert({
       where,
-      create: { guild, ...data },
+      create: { guild, ...data, testers: team ? [i.guild.ownerId] : [] },
       update: {
         ...data,
         message: previous?.panel === data.panel ? previous.message : null,
@@ -62,10 +69,37 @@ export async function admin(
     "Acesso exclusivo da equipe.",
   );
   const action = o.getSubcommand();
+  if (action === "testador") {
+    check(
+      team && manage,
+      "Apenas a administração do servidor pode gerenciar os testadores.",
+    );
+    const target = o.getUser("pessoa", true);
+    check(
+      !target.bot && target.id !== i.guild.ownerId,
+      "Escolha outro membro da equipe.",
+    );
+    const add = o.getBoolean("adicionar", true);
+    const testers = new Set(cfg.testers);
+    if (add) testers.add(target.id);
+    else {
+      testers.delete(target.id);
+      await tx.ticket.deleteMany({ where: { guild, user: target.id } });
+    }
+    await tx.settings.update({ where, data: { testers: [...testers] } });
+    return add
+      ? "Acesso de teste liberado."
+      : "Acesso individual removido. Verifique também o cargo de testador.";
+  }
   if (action === "cargo") {
     check(manage, "Apenas quem gerencia o servidor pode delegar acesso.");
     const role = o.getRole("cargo", true);
-    check(role.id !== guild && role.id !== cfg.adultRole && !role.managed);
+    check(
+      role.id !== guild &&
+        role.id !== cfg.adultRole &&
+        role.id !== cfg.testRole &&
+        !role.managed,
+    );
     const roles = new Set(cfg.roles);
     if (o.getBoolean("adicionar", true)) roles.add(role.id);
     else roles.delete(role.id);

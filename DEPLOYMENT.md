@@ -1,5 +1,11 @@
 # Instalação e implantação
 
+## Ambiente interno da equipe
+
+Use `FREYA_MODE=team` no arquivo de ambiente e um banco exclusivo para os testes. A configuração de produção e os requisitos 18+ das próximas seções referem-se ao modo padrão. A URL pública é opcional no modo interno, inclusive em Docker. O registro global requer `DISCORD_GUILD_ID` vazio. Rode as migrações antes do primeiro uso. Os dados de perfil de teste não contam como aceite. Confira [os controles da equipe](README.md#testes-privados-em-vários-servidores).
+
+Para retornar ao modo padrão, encerre as sessões, pare o serviço, configure `FREYA_MODE=standard`, a URL pública e um banco separado. Execute migrações, registre os comandos novamente, inicie o bot e refaça o setup com o cargo apropriado. Mudar o modo não converte registros de teste em cadastros de produção.
+
 ## Aplicação e convite
 
 1. Abra o [Discord Developer Portal](https://discord.com/developers/applications) e crie uma aplicação **Freya** dedicada. Em General Information copie o Application ID para `DISCORD_CLIENT_ID`, informe a classificação 18+, publique a política de privacidade e termos da comunidade nos respectivos campos. Mantenha os links acessíveis.

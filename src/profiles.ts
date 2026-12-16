@@ -1,3 +1,4 @@
+import { team } from "./mode.js";
 import { z } from "zod";
 import { check, key, type Context } from "./db.js";
 import type { Profile, Settings } from "./generated/client.js";
@@ -18,7 +19,7 @@ export const details = z.object({
     .max(100)
     .transform((s) => [...new Set(s.split(",").map((x) => x.trim()))])
     .pipe(z.array(safe(24)).min(1).max(6)),
-  consent: z.literal("ACEITO"),
+  consent: team ? z.undefined().optional() : z.literal("ACEITO"),
 });
 export const selection = z.union([
   z.object({ mode }),
@@ -36,12 +37,18 @@ export type Ready = Profile & {
   mode: NonNullable<Profile["mode"]>;
 };
 export function complete(p: Profile | null | undefined): p is Ready {
-  return !!(p?.goal && p.mode && p.interests.length && p.languages.length);
+  return !!(
+    p?.goal &&
+    (team ? p.acceptedAt === null : p.acceptedAt != null) &&
+    p.mode &&
+    p.interests.length &&
+    p.languages.length
+  );
 }
 export async function save(ctx: Context, user: string, input: unknown) {
   const { tx, g: guild, now: acceptedAt } = ctx;
   const { alias, bio, languages } = details.parse(input);
-  const data = { alias, bio, languages, acceptedAt };
+  const data = { alias, bio, languages, acceptedAt: team ? null : acceptedAt };
   return tx.profile.upsert({
     where: key(guild, user),
     create: { ...data, guild, user, interests: [] },
@@ -59,7 +66,10 @@ export async function edit({ tx, g }: Context, user: string, input: unknown) {
 }
 export async function settings({ tx, g: guild }: Context) {
   const cfg = await tx.settings.findUnique({ where: { guild } });
-  check(cfg, "A administração ainda precisa executar /setup.");
+  check(
+    cfg && cfg.team === team,
+    "A administração ainda precisa executar /setup.",
+  );
   return cfg;
 }
 export function adminAllowed(manage: boolean, roles: string[], cfg: Settings) {

@@ -28,7 +28,10 @@ model Settings {
   message    String?
   category   String
   moderation String
-  adultRole  String
+  adultRole  String?
+  team       Boolean  @default(false)
+  testRole   String?
+  testers    String[] @default([])
   roles      String[]
   duration   Int      @default(20)
   capacity   Int      @default(10)
@@ -48,7 +51,7 @@ model Profile {
   interests   String[]
   mode        Mode?
   goal        String?
-  acceptedAt  DateTime
+  acceptedAt  DateTime?
   lastPartner String?
 
   @@id([guild, user])

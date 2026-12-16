@@ -1,18 +1,20 @@
 # Relatório de verificação · v0.1.0
 
-Execução de 15/12/2026 em Windows com Node.js 26.13.1, npm 11.20.0, PostgreSQL 17.12 temporário em loopback e Vitest 4.1.12. As integrações usam o cliente Prisma real e conexões concorrentes. A fronteira com o Discord é simulada. Nenhum token real foi usado.
+Execução de 15/12/2026 em Windows com Node.js 26.13.1, npm 11.20.0, PostgreSQL 17.12 temporário em loopback e Vitest 4.1.12. As integrações usam o cliente Prisma real e conexões concorrentes. A fronteira com o Discord é simulada. A suíte automatizada dispensa credenciais do Discord.
 
 | Verificação local | Resultado observado |
 | --- | --- |
 | Geração do cliente Prisma e aplicação das duas migrações | Sucesso |
 | ESLint e TypeScript estrito sem emissão | Sucesso |
-| Vitest | 44 testes aprovados em 3 arquivos |
+| Vitest | 48 testes aprovados em 4 arquivos |
 | Build de produção com tsc | Sucesso |
 | npm audit | 0 vulnerabilidades reportadas na execução |
 
 O [histórico de CI](https://github.com/cmasterzin-art/freya-discord-bot/actions/workflows/ci.yml) fornece a execução independente em Linux com Node 24 e PostgreSQL 17, além do build Docker e das verificações de Compose. Consulte o resultado do commit específico. A máquina local não tinha Docker.
 
 ## Cobertura exercitada
+
+- **team.test.ts** verifica os comandos globais, o acesso por participante ou cargo, o formulário sem declaração e a persistência sem aceite simulado.
 
 - **core.test.ts** cobre combinações de modalidade, cálculo e configuração de pesos, prioridade por tempo, bloqueios, repetição, serialização de comandos, perfil e painel, consentimento, permissões de sala e acesso da equipe.
 - **flows.test.ts** exercita transações concorrentes, cliques repetidos, rate limiting, capacidade, autorização do participante, cargo 18+, escopo por servidor, expiração, consentimento bilateral e encerramento. Testa os quatro resultados de votação, adulteração, convite de reencontro, denúncias, avaliações, medidas administrativas e exclusão.
@@ -35,6 +37,10 @@ npm audit
 ```
 
 Para executar apenas a suíte de componentes, use `npm test -- tests/core.test.ts tests/gateway.test.ts` após gerar o cliente.
+
+## Verificação manual da implantação de equipe
+
+No Discord real, a aplicação autenticou, registrou os 12 comandos globais e publicou o painel com sete botões. A API confirmou o isolamento do canal de moderação e a criação e exclusão de duas salas de verificação, uma de texto e uma de voz, sem visibilidade para @everyone. Essa verificação usou o bot e a conta proprietária nos controles de acesso. O fluxo de uma conversa com duas pessoas continua pendente.
 
 ## Homologação que exige um servidor real
 

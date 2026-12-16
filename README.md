@@ -6,7 +6,15 @@ Bot para comunidades adultas no Discord. Duas pessoas confirmam disponibilidade,
 
 [Implantação e convite](DEPLOYMENT.md) · [Arquitetura](ARCHITECTURE.md) · [Privacidade e segurança](SECURITY.md) · [Testes](TESTING.md) · [Histórico](CHANGELOG.md)
 
-## Comece em um servidor de homologação
+## Testes privados em vários servidores
+
+Para o ambiente interno, defina `FREYA_MODE=team` e deixe `DISCORD_GUILD_ID` vazio para registrar comandos globais. Use um banco exclusivo para a equipe. Registre os comandos e reinicie o processo sempre que mudar de modo. As instruções de maioridade e política pública a seguir correspondem ao modo padrão, `standard`.
+
+Em cada servidor, quem tem **Gerenciar servidor** executa `/setup` com um canal de painel, categoria e canal de moderação privado. O proprietário entra como testador. A opção **testadores** aceita um cargo de acesso sem conceder poderes administrativos. Também é possível liberar uma pessoa com `/admin testador pessoa:@participante adicionar:Sim`. Para remover o acesso individual, selecione Não e confira também os cargos. O acesso da equipe é separado por servidor.
+
+O formulário interno pede apenas apelido, bio opcional e idiomas. Escolha interesses, objetivo e modalidade nos menus. Use dados fictícios. No modo de equipe, o bot dispensa a URL pública, o cargo de adulto e a declaração de maioridade, não registra aceite e funciona em canais de teste comuns. Controles de idade já impostos pelo Discord continuam valendo. Os consentimentos de conversa, voz, extensão e voto continuam ativos. O modo interno se destina exclusivamente aos ensaios da equipe adulta.
+
+## Comece em um servidor de homologação no modo padrão
 
 Use uma aplicação dedicada e PostgreSQL 17. A imagem executa Node.js 24, TypeScript compilado, discord.js 14 e Prisma 7. O Freya usa apenas o intent Guilds. Não precisa de IA, painel web, gravação de áudio nem acesso ao conteúdo das mensagens.
 

@@ -8,6 +8,7 @@ import {
   type InteractionEditReplyOptions,
   type RepliableInteraction,
 } from "discord.js";
+import { allowed, team, teamInfo } from "../mode.js";
 import { z } from "zod";
 import {
   atomic,
@@ -51,13 +52,21 @@ async function route(
     user = i.user.id;
   await receipt(ctx, user, i.id);
   check(
-    !i.user.bot && i.channel && "nsfw" in i.channel && i.channel.nsfw,
+    !i.user.bot &&
+      i.channel &&
+      (team || ("nsfw" in i.channel && i.channel.nsfw)),
     "Use um canal com restrição de idade.",
   );
   if (i.isChatInputCommand() && (name === "admin" || name === "setup"))
     return admin(ctx, i);
   if (name === "privacidade")
-    return { embeds: [card("Privacidade • 18+", copy.privacy)] };
+    return {
+      embeds: [
+        team
+          ? card("Teste da equipe", teamInfo)
+          : card("Privacidade • 18+", copy.privacy),
+      ],
+    };
   if (name === "erase" || name === "excluir-perfil")
     return {
       content:
@@ -101,17 +110,19 @@ async function route(
   }
   if (name === "end") return control(ctx, user, arg, "end");
   check(
-    i.member.roles.cache.has(cfg.adultRole) &&
+    allowed(cfg, user, (id) => i.member.roles.cache.has(id)) &&
       !i.member.pending &&
       !i.member.isCommunicationDisabled(),
-    "É necessário o cargo de adulto verificado e acesso ativo.",
+    team
+      ? "Acesso restrito aos testadores deste servidor. Peça à administração para usar /admin testador."
+      : "É necessário o cargo de adulto verificado e acesso ativo.",
   );
   const pc = i.guild.channels.cache.get(cfg.panel);
   check(
     pc?.type === C.GuildText &&
-      pc.nsfw &&
+      (team || pc.nsfw) &&
       pc.permissionsFor(i.member).has(P.ViewChannel),
-    "O painel 18+ precisa estar acessível.",
+    "O painel precisa estar acessível.",
   );
   if (name === "painel") {
     const q = await waiting(ctx);
@@ -227,7 +238,11 @@ export async function handle(db: DB, i: Interaction) {
     if (name === "send") {
       const cfg = await db.settings.findUnique({ where: { guild: i.guildId } });
       const mod = cfg && i.guild.channels.cache.get(cfg.moderation);
-      if (mod?.type === C.GuildText && mod.nsfw && privateChannel(mod))
+      if (
+        mod?.type === C.GuildText &&
+        (team || mod.nsfw) &&
+        privateChannel(mod)
+      )
         await mod
           .send("Nova denúncia privada. Use /admin denuncias para consultar.")
           .catch((e) => log("moderation_notice_failed", e));

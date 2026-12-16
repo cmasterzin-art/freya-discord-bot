@@ -4,20 +4,23 @@ import {
   PermissionFlagsBits as P,
   SlashCommandBuilder,
 } from "discord.js";
+import { team } from "../mode.js";
 import { modes } from "../i18n/pt-BR.js";
 const command = (name: string, description: string) =>
   new SlashCommandBuilder()
     .setName(name)
     .setDescription(description)
     .setContexts(I.Guild)
-    .setNSFW(true);
+    .setNSFW(!team);
 export const commands = [
   command("setup", "Configura o Freya neste servidor")
     .setDefaultMemberPermissions(P.ManageGuild)
     .addChannelOption((o) =>
       o
         .setName("painel")
-        .setDescription("Canal de texto 18+")
+        .setDescription(
+          team ? "Canal de texto da equipe" : "Canal de texto 18+",
+        )
         .addChannelTypes(C.GuildText)
         .setRequired(true),
     )
@@ -31,15 +34,21 @@ export const commands = [
     .addChannelOption((o) =>
       o
         .setName("moderacao")
-        .setDescription("Canal privado 18+ da equipe")
+        .setDescription(
+          team ? "Canal privado da moderação" : "Canal privado 18+ da equipe",
+        )
         .addChannelTypes(C.GuildText)
         .setRequired(true),
     )
     .addRoleOption((o) =>
       o
-        .setName("adultos")
-        .setDescription("Cargo atribuído após verificação de maioridade")
-        .setRequired(true),
+        .setName(team ? "testadores" : "adultos")
+        .setDescription(
+          team
+            ? "Cargo opcional de acesso para os testes"
+            : "Cargo atribuído após verificação de maioridade",
+        )
+        .setRequired(!team),
     )
     .addRoleOption((o) =>
       o.setName("equipe").setDescription("Cargo administrativo do Freya"),
@@ -71,6 +80,23 @@ export const commands = [
   command("privacidade", "Explica o uso de dados e seus direitos"),
   command("excluir-perfil", "Apaga o perfil e as conexões deste servidor"),
   command("admin", "Configuração, estatísticas e moderação")
+    .addSubcommand((s) =>
+      s
+        .setName("testador")
+        .setDescription("Libera ou revoga acesso individual no modo de equipe")
+        .addUserOption((o) =>
+          o
+            .setName("pessoa")
+            .setDescription("Participante da equipe")
+            .setRequired(true),
+        )
+        .addBooleanOption((o) =>
+          o
+            .setName("adicionar")
+            .setDescription("Sim para liberar, não para remover")
+            .setRequired(true),
+        ),
+    )
     .addSubcommand((s) =>
       s
         .setName("configurar")
@@ -188,4 +214,9 @@ export const commands = [
             .setMaxValue(43200),
         ),
     ),
-].map((c) => c.toJSON());
+].map((c) => {
+  const data = c.toJSON();
+  if (!team && data.name === "admin")
+    data.options = data.options?.filter((o) => o.name !== "testador");
+  return data;
+});

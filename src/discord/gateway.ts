@@ -7,6 +7,7 @@ import {
   type VoiceChannel,
 } from "discord.js";
 import { createHmac } from "node:crypto";
+import { team, allowed } from "../mode.js";
 import { voteKey } from "../matches.js";
 import type { Rooms } from "../worker.js";
 import type {
@@ -57,8 +58,10 @@ export function validateChannels(
     category = g.channels.cache.get(cfg.category),
     mod = g.channels.cache.get(cfg.moderation);
   check(
-    panel?.type === C.GuildText && panel.nsfw,
-    "O painel exige um canal de texto com restrição de idade.",
+    panel?.type === C.GuildText && (team || panel.nsfw),
+    team
+      ? "Escolha um canal de texto para o painel."
+      : "O painel exige um canal de texto com restrição de idade.",
   );
   check(
     category?.type === C.GuildCategory,
@@ -66,10 +69,12 @@ export function validateChannels(
   );
   check(
     mod?.type === C.GuildText &&
-      mod.nsfw &&
+      (team || mod.nsfw) &&
       privateChannel(mod) &&
       mod.id !== panel.id,
-    "Marque o canal da equipe como 18+ e negue Ver canal a @everyone.",
+    team
+      ? "Negue Ver canal a @everyone no canal de moderação."
+      : "Marque o canal da equipe como 18+ e negue Ver canal a @everyone.",
   );
   const me = g.members.me;
   check(
@@ -138,12 +143,12 @@ export class Gateway implements Rooms {
       const member = await g.members.fetch({ user, force: true });
       const panel = g.channels.cache.get(cfg.panel);
       return !!(
-        member.roles.cache.has(cfg.adultRole) &&
+        allowed(cfg, user, (id) => member.roles.cache.has(id)) &&
         !member.user.bot &&
         !member.pending &&
         !member.isCommunicationDisabled() &&
         panel?.type === C.GuildText &&
-        panel.nsfw &&
+        (team || panel.nsfw) &&
         panel.permissionsFor(member).has(P.ViewChannel)
       );
     } catch (e) {
@@ -164,7 +169,7 @@ export class Gateway implements Rooms {
     const opts = {
       name,
       parent: cfg.category,
-      nsfw: true,
+      nsfw: !team,
       permissionOverwrites: permissions(g.id, g.client.user.id, s, voice),
     };
     const channel =
@@ -177,7 +182,7 @@ export class Gateway implements Rooms {
         this.owned(channel),
     );
     if (
-      !channel.nsfw ||
+      (!team && !channel.nsfw) ||
       channel.parentId !== cfg.category ||
       channel.permissionOverwrites.cache.some(
         (o) => ![s.a, s.b, g.id, g.client.user.id].includes(o.id),
@@ -251,7 +256,7 @@ export class Gateway implements Rooms {
     )
       return cfg.message;
     const c = this.guild.channels.cache.get(cfg.panel);
-    check(c?.type === C.GuildText && c.nsfw);
+    check(c?.type === C.GuildText && (team || c.nsfw));
     const data = panel(cfg, counts);
     let message;
     if (cfg.message) {

@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { team } from "./mode.js";
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { z } from "zod";
 import { database, log } from "./db.js";
@@ -9,7 +10,13 @@ import { voteKey } from "./matches.js";
 async function start() {
   const token = z.string().min(20).parse(process.env.DISCORD_TOKEN);
   voteKey();
-  if (process.env.PRIVACY_URL || process.env.NODE_ENV === "production") {
+  z.enum(["team", "standard"])
+    .default("standard")
+    .parse(process.env.FREYA_MODE);
+  if (
+    !team &&
+    (process.env.PRIVACY_URL || process.env.NODE_ENV === "production")
+  ) {
     z.url({ protocol: /^https$/ })
       .max(512)
       .refine(
@@ -35,7 +42,7 @@ async function start() {
   }
   async function loop() {
     try {
-      const configs = await db.settings.findMany();
+      const configs = await db.settings.findMany({ where: { team } });
       for (const cfg of configs) {
         if (closing) return;
         const guild = client.guilds.cache.get(cfg.guild);

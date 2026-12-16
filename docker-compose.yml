@@ -34,7 +34,8 @@ services:
     environment:
       DATABASE_URL: postgresql://freya:${POSTGRES_PASSWORD}@db:5432/freya
       DISCORD_TOKEN: ${DISCORD_TOKEN:?Defina DISCORD_TOKEN}
-      PRIVACY_URL: ${PRIVACY_URL:?Defina PRIVACY_URL}
+      FREYA_MODE: ${FREYA_MODE:-standard}
+      PRIVACY_URL: ${PRIVACY_URL:-}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:?Defina DISCORD_CLIENT_ID}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
       VOTE_KEY: ${VOTE_KEY:?Defina VOTE_KEY}
