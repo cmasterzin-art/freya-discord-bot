@@ -129,18 +129,15 @@ function button(customId: string, nsfw = true, adult = true) {
     editReply: vi.fn(),
   };
 }
-it("valida canal e cargo 18+ no roteador e responde em privado", async () => {
-  for (const i of [
-    button("join:texto", false),
-    button("join:texto", true, false),
-  ]) {
+it("aceita canal comum, exige o cargo 18+ e responde em privado", async () => {
+  for (const i of [button("join:texto", true, false)]) {
     await handle(db, i as unknown as Interaction);
     expect(i.deferReply).toHaveBeenCalledWith({
       flags: MessageFlags.Ephemeral,
     });
     expect(await run(waiting)).toHaveLength(0);
   }
-  const i = button("join:texto");
+  const i = button("join:texto", false);
   await handle(db, i as unknown as Interaction);
   expect(i.editReply.mock.calls[0]?.[0].embeds[0].toJSON().title).toContain(
     "Procurando",

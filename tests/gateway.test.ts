@@ -124,7 +124,7 @@ it.each(["texto", "voz"])(
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]?.[0]).toMatchObject({
       name: mode === "texto" ? a + "-♡-" + b : a + " ♡ " + b,
-      nsfw: true,
+      nsfw: false,
       type: mode === "texto" ? C.GuildText : C.GuildVoice,
       parent: "cat",
       permissionOverwrites: expect.arrayContaining([

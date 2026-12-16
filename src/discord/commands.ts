@@ -11,16 +11,14 @@ const command = (name: string, description: string) =>
     .setName(name)
     .setDescription(description)
     .setContexts(I.Guild)
-    .setNSFW(!team);
+    .setNSFW(false);
 export const commands = [
   command("setup", "Configura o Freya neste servidor")
     .setDefaultMemberPermissions(P.ManageGuild)
     .addChannelOption((o) =>
       o
         .setName("painel")
-        .setDescription(
-          team ? "Canal de texto da equipe" : "Canal de texto 18+",
-        )
+        .setDescription("Canal de texto do painel")
         .addChannelTypes(C.GuildText)
         .setRequired(true),
     )
@@ -34,9 +32,7 @@ export const commands = [
     .addChannelOption((o) =>
       o
         .setName("moderacao")
-        .setDescription(
-          team ? "Canal privado da moderação" : "Canal privado 18+ da equipe",
-        )
+        .setDescription("Canal privado da moderação")
         .addChannelTypes(C.GuildText)
         .setRequired(true),
     )

@@ -1,4 +1,4 @@
-# Freya · v0.4.0
+# Freya · v0.4.1
 
 **Primeiro a conversa. Depois o match.**
 

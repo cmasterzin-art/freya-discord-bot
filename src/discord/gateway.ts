@@ -6,7 +6,7 @@ import {
   type TextChannel,
   type VoiceChannel,
 } from "discord.js";
-import { team, allowed } from "../mode.js";
+import { allowed } from "../mode.js";
 import type { Rooms } from "../worker.js";
 import type {
   Settings,
@@ -56,23 +56,16 @@ export function validateChannels(
     category = g.channels.cache.get(cfg.category),
     mod = g.channels.cache.get(cfg.moderation);
   check(
-    panel?.type === C.GuildText && (team || panel.nsfw),
-    team
-      ? "Escolha um canal de texto para o painel."
-      : "O painel exige um canal de texto com restrição de idade.",
+    panel?.type === C.GuildText,
+    "Escolha um canal de texto para o painel.",
   );
   check(
     category?.type === C.GuildCategory,
     "Selecione uma categoria para as salas.",
   );
   check(
-    mod?.type === C.GuildText &&
-      (team || mod.nsfw) &&
-      privateChannel(mod) &&
-      mod.id !== panel.id,
-    team
-      ? "Negue Ver canal a @everyone no canal de moderação."
-      : "Marque o canal da equipe como 18+ e negue Ver canal a @everyone.",
+    mod?.type === C.GuildText && privateChannel(mod) && mod.id !== panel.id,
+    "Negue Ver canal a @everyone no canal de moderação.",
   );
   const me = g.members.me;
   check(
@@ -147,7 +140,6 @@ export class Gateway implements Rooms {
         !member.pending &&
         !member.isCommunicationDisabled() &&
         panel?.type === C.GuildText &&
-        (team || panel.nsfw) &&
         panel.permissionsFor(member).has(P.ViewChannel)
       );
     } catch (e) {
@@ -178,7 +170,7 @@ export class Gateway implements Rooms {
     const opts = {
       name,
       parent: cfg.category,
-      nsfw: !team,
+      nsfw: false,
       permissionOverwrites: permissions(g.id, g.client.user.id, s, voice),
     };
     const channel =
@@ -191,7 +183,6 @@ export class Gateway implements Rooms {
         this.owned(channel),
     );
     if (
-      (!team && !channel.nsfw) ||
       channel.parentId !== cfg.category ||
       channel.permissionOverwrites.cache.some(
         (o) => ![s.a, s.b, g.id, g.client.user.id].includes(o.id),
@@ -284,7 +275,7 @@ export class Gateway implements Rooms {
     )
       return cfg.message;
     const c = this.guild.channels.cache.get(cfg.panel);
-    check(c?.type === C.GuildText && (team || c.nsfw));
+    check(c?.type === C.GuildText);
     const data = panel(cfg, counts);
     let message;
     if (cfg.message) {

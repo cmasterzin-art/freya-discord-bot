@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v0.4.1 · 15 de dezembro de 2026
+
+- **Sem exigência de canal 18+:** painel, moderação, salas e comandos funcionam em canais comuns, em qualquer modo. No modo padrão, o cargo de adulto continua sendo exigido.
+
 ## v0.4.0 · 15 de dezembro de 2026
 
 - **Acesso livre no modo de equipe:** qualquer membro do servidor de testes usa todas as funções. Saem a lista de testadores, o cargo de teste e o subcomando `/admin testador`.

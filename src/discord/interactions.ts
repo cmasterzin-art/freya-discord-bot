@@ -55,12 +55,7 @@ async function route(
   const { tx, g: guild } = ctx,
     user = i.user.id;
   await receipt(ctx, user, i.id);
-  check(
-    !i.user.bot &&
-      i.channel &&
-      (team || ("nsfw" in i.channel && i.channel.nsfw)),
-    "Use um canal com restrição de idade.",
-  );
+  check(!i.user.bot && i.channel, "Use um canal do servidor.");
   if (i.isChatInputCommand() && (name === "admin" || name === "setup"))
     return admin(ctx, i);
   if (name === "privacidade")
@@ -130,9 +125,7 @@ async function route(
   );
   const pc = i.guild.channels.cache.get(cfg.panel);
   check(
-    pc?.type === C.GuildText &&
-      (team || pc.nsfw) &&
-      pc.permissionsFor(i.member).has(P.ViewChannel),
+    pc?.type === C.GuildText && pc.permissionsFor(i.member).has(P.ViewChannel),
     "O painel precisa estar acessível.",
   );
   if (name === "painel") {
@@ -243,11 +236,7 @@ export async function handle(db: DB, i: Interaction) {
     if (name === "send") {
       const cfg = await db.settings.findUnique({ where: { guild: i.guildId } });
       const mod = cfg && i.guild.channels.cache.get(cfg.moderation);
-      if (
-        mod?.type === C.GuildText &&
-        (team || mod.nsfw) &&
-        privateChannel(mod)
-      )
+      if (mod?.type === C.GuildText && privateChannel(mod))
         await mod
           .send({
             embeds: [

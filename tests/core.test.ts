@@ -68,11 +68,11 @@ describe("seleção", () => {
   });
 });
 describe("componentes e autorização", () => {
-  it("serializa os 12 comandos de servidor com restrição de idade", () => {
+  it("serializa os 12 comandos de servidor sem exigir canal 18+", () => {
     expect(commands).toHaveLength(12);
     expect(
       commands.every(
-        (x) => x.nsfw && x.contexts?.length === 1 && x.contexts[0] === 0,
+        (x) => !x.nsfw && x.contexts?.length === 1 && x.contexts[0] === 0,
       ),
     ).toBe(true);
   });
